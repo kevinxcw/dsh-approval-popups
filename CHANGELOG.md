@@ -7,6 +7,8 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-03
+
 ### Changed
 
 - **Compatibility with DSH `0.2.2-rc.5`.** `engines.dsh` now names the running
