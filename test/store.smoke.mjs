@@ -93,6 +93,7 @@ const locale = {
 
 function createHarness({ sessions, initialStatus }) {
   const listeners = new Set()
+  const listListeners = new Set()
   let status = initialStatus
   const effects = []
   let registered
@@ -106,7 +107,13 @@ function createHarness({ sessions, initialStatus }) {
     },
     locale,
     sessions: {
-      list: { getSnapshot: () => ({ byId: sessions }) },
+      list: {
+        getSnapshot: () => ({ byId: sessions }),
+        subscribe(listener) {
+          listListeners.add(listener)
+          return () => listListeners.delete(listener)
+        },
+      },
     },
     uiSession: {
       sessionStatus: {
@@ -134,6 +141,13 @@ function createHarness({ sessions, initialStatus }) {
     for (const listener of [...listeners]) listener()
   }
 
+  /** Simulate the sidebar: one Session becomes the retained main view. */
+  const openSession = (id) => {
+    for (const row of Object.values(sessions)) row.retainedBy = { mainView: 0 }
+    sessions[id].retainedBy = { mainView: 1 }
+    for (const listener of [...listListeners]) listener()
+  }
+
   return {
     apply: async () => {
       const bundle = await loadBundle()
@@ -146,6 +160,7 @@ function createHarness({ sessions, initialStatus }) {
       return { options: registered.options, store: props.store }
     },
     publish,
+    openSession,
     teardown() {
       for (const dispose of effects) dispose?.()
     },
@@ -254,6 +269,64 @@ test('the session already on screen is not announced', async () => {
   harness.publish(new Map([['s1', { running: false, completionUnread: false }]]))
   await sleep(1750)
   assert.equal(store.getSnapshot().completions.length, 0)
+  harness.teardown()
+})
+
+test('an open session stays unannounced while the window is hidden', async () => {
+  const harness = createHarness({
+    sessions: sessionsOf({ s1: { retainedBy: { mainView: 1 } } }),
+    initialStatus: new Map([['s1', { running: true, completionUnread: false }]]),
+  })
+  const { store } = await harness.apply()
+  const visibility = globalThis.document.visibilityState
+  globalThis.document.visibilityState = 'hidden'
+
+  harness.publish(new Map([['s1', { running: false, completionUnread: false }]]))
+  await sleep(1750)
+  assert.equal(store.getSnapshot().completions.length, 0)
+
+  globalThis.document.visibilityState = visibility
+  harness.teardown()
+})
+
+test('opening a finished session withdraws its completion notice', async () => {
+  const harness = createHarness({
+    sessions: sessionsOf(),
+    initialStatus: new Map([['s1', { running: true, completionUnread: false }]]),
+  })
+  const { store } = await harness.apply()
+
+  harness.publish(new Map([['s1', { running: false, completionUnread: false }]]))
+  await sleep(1750)
+  assert.equal(store.getSnapshot().completions.length, 1)
+
+  harness.openSession('s1')
+  assert.equal(store.getSnapshot().completions.length, 0)
+  harness.teardown()
+})
+
+test('opening one finished session keeps the other notices', async () => {
+  const harness = createHarness({
+    sessions: sessionsOf(),
+    initialStatus: new Map([
+      ['s1', { running: true, completionUnread: false }],
+      ['s2', { running: true, completionUnread: false }],
+    ]),
+  })
+  const { store } = await harness.apply()
+
+  harness.publish(new Map([
+    ['s1', { running: false, completionUnread: false }],
+    ['s2', { running: false, completionUnread: false }],
+  ]))
+  await sleep(1750)
+  assert.equal(store.getSnapshot().completions.length, 2)
+
+  harness.openSession('s1')
+  assert.deepEqual(
+    store.getSnapshot().completions.map((entry) => entry.sessionId),
+    ['s2'],
+  )
   harness.teardown()
 })
 

@@ -315,7 +315,8 @@ window.__ModuleLoader__.load({
      * Client-side attention store. Pending interactions are read from the
      * shipped `uiSession.sessionStatus` projection; completion is the edge of a
      * session's live running flag, debounced so a between-turn gap does not
-     * announce a finish.
+     * announce a finish. A completion notice is withdrawn as soon as its
+     * Session is opened in the main view.
      *
      * @param ctx - Client root context with `sessions` and `uiSession`.
      * @param notify - Called for each newly arrived request or finish.
@@ -376,6 +377,22 @@ window.__ModuleLoader__.load({
         return true
       }
 
+      // Opening a Session's main view is the acknowledgement: the result is on
+      // screen, so its notice must never outlive that navigation. The shipped
+      // controller keeps at most one `mainView` retention and republishes the
+      // list row on retain/release, so this also covers the sidebar.
+      const pruneOpen = () => {
+        const list = ctx.sessions === undefined ? undefined : ctx.sessions.list
+        const state = list === undefined ? undefined : list.getSnapshot()
+        if (state === undefined || state.byId === undefined) return false
+        let changed = false
+        for (const id of Object.keys(state.byId)) {
+          if ((state.byId[id].retainedBy?.mainView ?? 0) <= 0) continue
+          if (removeCompletion(id)) changed = true
+        }
+        return changed
+      }
+
       const schedule = (id) => {
         if (timers.has(id)) return
         timers.set(id, setTimeout(() => {
@@ -384,8 +401,11 @@ window.__ModuleLoader__.load({
           const state = statusOf()?.get(id)
           if (state !== undefined && (state.running === true || state.pendingInteraction !== undefined)) return
           if (isSubagent(id)) return
-          const visibleNow = typeof document === 'undefined' || document.visibilityState === 'visible'
-          if (id === currentSessionId() && visibleNow) return
+          // An opened Session already shows the result. Treat the main view as
+          // the acknowledgement even while the window is in the background:
+          // stacking a card over a transcript the user has open is what this
+          // plugin is meant to avoid.
+          if (id === currentSessionId()) return
           completions = [
             { sessionId: id, at: Date.now() },
             ...completions.filter((entry) => entry.sessionId !== id),
@@ -452,7 +472,8 @@ window.__ModuleLoader__.load({
         if (map === undefined) return
         const pendingChanged = syncPending(map)
         const runningChanged = syncRunning(map)
-        if (pendingChanged || runningChanged) emit()
+        const openChanged = pruneOpen()
+        if (pendingChanged || runningChanged || openChanged) emit()
         armed = true
       }
 
@@ -968,6 +989,15 @@ window.__ModuleLoader__.load({
           store.dispose()
         }
       }, 'dsh-approval-popups: session status')
+
+      // The sidebar opens a Session through the Session Controller, which
+      // retains it as `mainView` and republishes the list row. Watching the
+      // list is how an already-shown completion notice learns it was opened.
+      ctx.effect(() => {
+        const list = ctx.sessions === undefined ? undefined : ctx.sessions.list
+        if (list === undefined || typeof list.subscribe !== 'function') return () => {}
+        return list.subscribe(() => store.refresh())
+      }, 'dsh-approval-popups: main view')
 
       const openSession = (sessionId) => {
         try {
