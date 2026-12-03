@@ -7,6 +7,19 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-03
+
+### Fixed
+
+- **An opened Session no longer leaves its completion notice behind.** The notice
+  used to live until you pressed **Dismiss**, so opening the finished Session from
+  the sidebar (or from the card's title) still showed a stale card. The store now
+  watches `sessions.list`: as soon as a finished Session becomes the retained
+  `mainView`, its entry is removed, and other finished Sessions stacked in the same
+  card stay. A Session that is already open is also no longer announced while the
+  window is in the background — the main view counts as the acknowledgement, so
+  there is no card to come back to.
+
 ## [0.1.3] - 2026-12-03
 
 ### Changed
