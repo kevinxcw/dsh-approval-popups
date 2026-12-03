@@ -8,9 +8,9 @@
 
 [English](https://github.com/kevinxcw/dsh-approval-popups/blob/main/README.md) | 中文
 
-> **状态：0.1.4 预览版。** 针对 DSH `0.2.2-rc.5` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
+> **状态：0.1.5 预览版。** 针对 DSH `0.2.2-rc.5` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
 
-![审批、提问和结束提示堆叠在 DSH Web UI 的右下角](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.4/docs/assets/preview-zh-light.png)
+![审批、提问和结束提示堆叠在 DSH Web UI 的右下角](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.5/docs/assets/preview-zh-light.png)
 
 *示例会话 + 真实组件渲染；配色跟随当前主题。*
 
@@ -30,7 +30,7 @@ DSH 会在发起请求的那个会话里显示审批或提问，并在侧边栏�
 | 提问卡片 | 右下角卡片堆 | 选选项、输入自定义回答、逐题**跳过**，整批提交。 |
 | 计划审阅卡片 | 右下角卡片堆 | 阅读计划，选择**批准计划**或**打回**。 |
 | 结束提示卡片 | 右下角卡片堆 | 汇总最多 4 个刚刚结束的会话，**打开**其中一个，或**知道了**；在主视图打开该会话后，对应提示自动消失。 |
-| 提示音 | 扬声器 | 新请求响三声递进的合成音；会话结束响一声更轻的单音。不打包任何音频文件。 |
+| 提示音 | 扬声器 | 新请求响三声递进的合成音；会话结束响一声更轻的单音，包括你正看着的那个会话。不打包任何音频文件。 |
 | 主题与语言 | 全局 | 跟随 DSH 的浅色、深色和第三方主题；文案跟随界面语言（中文 / English）。 |
 
 几个日常使用中容易踩到的细节：
@@ -39,7 +39,7 @@ DSH 会在发起请求的那个会话里显示审批或提问，并在侧边栏�
 - **卡片上的回答就是正式回答。** 走的是 composer 卡片用的同一个 pending 对象，Host waterfall 只结算一次，原生卡片和这里会同时消失。
 - **单选题**把自定义输入框当作「另一个选项」：点进输入框，选中态从选项移到输入框（已输入的文字保留但暂不生效）；再点选项，选中态移回去。**多选题**允许「选中的选项 + 自定义文字」一起提交。
 - **卡片堆会滚动。** 卡片区最高 `72vh`，超出时在堆内滚动；卡片之外的页面区域保持点击穿透。
-- **结束提示只看 `running` 的下降沿。** 会话从运行中变为空闲，等待 1.6 秒确认后提示；跳过 subagent、正在等待交互的会话，以及你正看着的会话。提示会一直留到你打开该会话或点「知道了」——在主视图打开就算已读，从侧边栏点开也一样。
+- **结束提示只看 `running` 的下降沿。** 会话从运行中变为空闲，等待 1.6 秒确认后提示；跳过 subagent 和正在等待交互的会话。提示会一直留到你打开该会话或点「知道了」——在主视图打开就算已读，从侧边栏点开也一样。**提示音不受这条规则限制**：每个会话结束都会响一声，包括你正看着的会话，以及窗口在后台时的那个会话。
 
 ## 快速开始
 
@@ -57,10 +57,10 @@ dsh-approval-popups
 dsh plugin --profile web add dsh-approval-popups
 ```
 
-加 `@0.1.4` 锁定 registry 版本；不想用 npm 的话，也可以直接粘贴 release 压缩包地址，两者是同一份构建：
+加 `@0.1.5` 锁定 registry 版本；不想用 npm 的话，也可以直接粘贴 release 压缩包地址，两者是同一份构建：
 
 ```text
-https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.4/dsh-approval-popups-0.1.4.tgz
+https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.5/dsh-approval-popups-0.1.5.tgz
 ```
 
 DSH 会从 [npm registry](https://www.npmjs.com/package/dsh-approval-popups) 或压缩包安装；安装后如果插件处于关闭状态，手动启用。两种方式都包含构建好的 Client bundle，DSH 不需要执行构建脚本。
@@ -111,11 +111,11 @@ dsh --profile web --dump-config | grep -n -A3 dsh-approval-popups
 
 同一个组件在深色主题下的样子——卡片底色、主按钮文字和 hover 态都取自主题 token，第三方主题也能跟着变。
 
-<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.4/docs/assets/preview-zh-dark.png" alt="深色主题下的审批、提问和结束提示卡片" width="720">
+<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.5/docs/assets/preview-zh-dark.png" alt="深色主题下的审批、提问和结束提示卡片" width="720">
 
 ## 配置
 
-0.1.4 没有可配置项：插件不导出 `Config` schema，`cordis.patch.yml` 也不需要 `config:`。以下值是固定的：
+0.1.5 没有可配置项：插件不导出 `Config` schema，`cordis.patch.yml` 也不需要 `config:`。以下值是固定的：
 
 | 常量 | 值 | 原因 |
 |---|---|---|
@@ -183,7 +183,7 @@ pnpm test        # pretest 先构建，再跑 18 个 node:test 用例
 pnpm pack --dry-run
 ```
 
-`src/client.js` 故意用纯 JavaScript：Module Loader 直接执行这个 bundle，TypeScript 只用于空的 Host 入口。测试用打桩的 React/DOM 加载构建产物，并驱动 session 状态源，覆盖待处理收集、完成防抖、subagent 过滤、当前会话抑制、打开会话后撤回提示、多题布局和主题配色。
+`src/client.js` 故意用纯 JavaScript：Module Loader 直接执行这个 bundle，TypeScript 只用于空的 Host 入口。测试用打桩的 React/DOM 加载构建产物，并驱动 session 状态源，覆盖待处理收集、完成防抖、subagent 过滤、当前会话结束仍响提示音、打开会话后抑制与撤回提示、多题布局和主题配色。
 
 `lib/` 不提交。用 `link:` 安装本地目录前先构建；之后只改 Client 的改动由 HMR 或刷新页面生效。`pnpm pack --dry-run` 应包含 `lib/`、`cordis.patch.yml`、`locale/*.json`、`README.md`、`CHANGELOG.md`、`docs/README.zh.md`、`docs/CHANGELOG.zh.md`、`LICENSE` 和 `icon.svg`。
 

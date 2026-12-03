@@ -7,6 +7,18 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-03
+
+### Fixed
+
+- **The finish chime rings for the Session you are watching.** `0.1.4` made the
+  store skip the Session open in the main view, which suppressed the card as
+  intended but also skipped the `notify('done')` call, so a completion in the
+  Session on screen was silent. The main view now suppresses only the card: the
+  one-note finish chime still plays for an open Session, including while the
+  window is in the background. Request chimes already behaved this way, so the
+  two kinds of notice are consistent again.
+
 ## [0.1.4] - 2026-12-03
 
 ### Fixed

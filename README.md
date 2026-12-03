@@ -8,9 +8,9 @@ Cross-session approval, question and completion popups for the DeepSeek Harness 
 
 English | [中文](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/README.zh.md)
 
-> **Status: 0.1.4 preview.** Built against DSH `0.2.2-rc.5`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
+> **Status: 0.1.5 preview.** Built against DSH `0.2.2-rc.5`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
 
-![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.4/docs/assets/preview-en-light.png)
+![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.5/docs/assets/preview-en-light.png)
 
 *Sample Sessions rendered with the real component; colors follow the active theme.*
 
@@ -30,7 +30,7 @@ Not for you if you want operating-system notifications, a tray icon, or a deskto
 | Question card | Bottom-right stack | Pick options, type a custom answer, **skip** individual questions, and submit the batch. |
 | Plan review card | Bottom-right stack | Read the plan, then **Approve plan** or **Send back**. |
 | Completion card | Bottom-right stack | Up to four finished Sessions, aggregated; **Open** one or **Dismiss** the notice. Opening that Session in the main view clears its notice automatically. |
-| Chime | Your speakers | Three rising synthesized notes for a new request; one softer note when a Session finishes. No audio file is shipped. |
+| Chime | Your speakers | Three rising synthesized notes for a new request; one softer note when a Session finishes, even the one on screen. No audio file is shipped. |
 | Theme and locale | Everywhere | Follows DSH light, dark, and third-party themes; the copy follows the UI language (English / 中文). |
 
 Details that matter in daily use:
@@ -39,7 +39,7 @@ Details that matter in daily use:
 - **Answers are real answers.** Cards call the same pending object the composer uses, so the Host waterfall settles exactly once and the original card disappears together with this one.
 - **Single-select questions** treat the custom field as the alternative answer: focusing it moves the selected look off the options (typed text is kept but inactive), and clicking an option takes it back. **Multi-select questions** submit the chosen options and the custom text together.
 - **Tall stacks scroll.** Cards never get taller than `72vh`; the stack itself scrolls, and the page underneath stays clickable outside the cards.
-- **Completion is the edge of `running`.** A Session that goes from running to idle is announced after a 1.6 s settle delay, skipping subagent Sessions, Sessions waiting for an interaction, and the Session you are looking at. A notice lives until you open its Session in the main view or dismiss it — opening the Session counts as reading it, even from the sidebar.
+- **Completion is the edge of `running`.** A Session that goes from running to idle is announced after a 1.6 s settle delay, skipping subagent Sessions and Sessions waiting for an interaction. A notice lives until you open its Session in the main view or dismiss it — opening the Session counts as reading it, even from the sidebar. The finish chime is not part of that rule: it rings for every finished Session, including the one already on screen and the one whose window is in the background.
 
 ## Quick start
 
@@ -57,10 +57,10 @@ The same install works from the CLI on a Web profile:
 dsh plugin --profile web add dsh-approval-popups
 ```
 
-Append `@0.1.4` to pin the registry version, or paste the release tarball URL instead — it is the same build:
+Append `@0.1.5` to pin the registry version, or paste the release tarball URL instead — it is the same build:
 
 ```text
-https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.4/dsh-approval-popups-0.1.4.tgz
+https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.5/dsh-approval-popups-0.1.5.tgz
 ```
 
 DSH installs from the [npm registry](https://www.npmjs.com/package/dsh-approval-popups) or from the tarball; then enable the bundle if DSH leaves it switched off. Both routes ship the built Client bundle, so DSH does not run build scripts.
@@ -111,11 +111,11 @@ Session B: ask for a task that runs for about a minute, then switch back to Sess
 
 The same component in the dark theme — the card surface, primary button label, and hover states all come from theme tokens, so a third-party theme carries over too.
 
-<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.4/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
+<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.5/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
 
 ## Configuration
 
-There is nothing to configure in 0.1.4: the plugin exports no `Config` schema, and `cordis.patch.yml` needs no `config:`. These values are fixed by design:
+There is nothing to configure in 0.1.5: the plugin exports no `Config` schema, and `cordis.patch.yml` needs no `config:`. These values are fixed by design:
 
 | Constant | Value | Why |
 |---|---|---|
@@ -183,7 +183,7 @@ pnpm test        # pretest builds, then runs 18 node:test cases
 pnpm pack --dry-run
 ```
 
-`src/client.js` is plain JavaScript on purpose: the Module Loader evaluates the bundle directly, and TypeScript is only used for the empty Host entry. The tests load the built bundle with a stubbed React/DOM and drive the session-status source, covering pending collection, completion debounce, subagent filtering, current-Session suppression, notice withdrawal when a Session is opened, the multi-question layout, and the theme palette.
+`src/client.js` is plain JavaScript on purpose: the Module Loader evaluates the bundle directly, and TypeScript is only used for the empty Host entry. The tests load the built bundle with a stubbed React/DOM and drive the session-status source, covering pending collection, completion debounce, subagent filtering, the finish chime for a Session that is already on screen, notice suppression and withdrawal for an opened Session, the multi-question layout, and the theme palette.
 
 `lib/` is not committed. Build before installing a local checkout with `link:`; after that, Client-only changes are picked up by HMR or a page refresh. `pnpm pack --dry-run` should list `lib/`, `cordis.patch.yml`, `locale/*.json`, `README.md`, `CHANGELOG.md`, `docs/README.zh.md`, `docs/CHANGELOG.zh.md`, `LICENSE`, and `icon.svg`.
 
