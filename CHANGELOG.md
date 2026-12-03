@@ -1,0 +1,87 @@
+# Changelog
+
+All notable changes to `dsh-approval-popups` are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/). A Chinese mirror lives at
+[docs/CHANGELOG.zh.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/CHANGELOG.zh.md).
+
+## [Unreleased]
+
+### Changed
+
+- **Compatibility with DSH `0.2.2-rc.5`.** `engines.dsh` now names the running
+  release instead of `0.2.2-rc.1`. DSH refuses a bundle whose declared version does
+  not match the runtime, so on `0.2.2-rc.5` the plugin was disabled by the
+  compatibility preflight until this bump. The Client APIs the plugin uses
+  (`uiSession.sessionStatus`, `sessions.list`, `slots`, `locale`, `uiWorkspace`) still
+  have the shapes this plugin expects, so no call sites changed.
+- **The overlay declares its own window region.** DSH `0.2.2-rc.2` restricted macOS
+  Desktop's automatic no-drag exclusion to `data-window-drag` rows. The stack is not
+  inside a drag row, but on a short window it can cover the header, so its root now
+  carries `data-window-drag-exclude` to keep clicks and scrolling from dragging the
+  window.
+- **The attention chime is much louder, longer, and now rings three notes for a new
+  request.** The old tone was two short notes at `0.05`–`0.06` peak amplitude with an
+  immediate exponential fall, which read as a faint, single blip on laptop speakers.
+  - A new request now plays three rising notes (740 → 988 → 1319 Hz) spaced 0.3 s
+    apart, so it is heard as three distinct rings instead of one smeared tone. The
+    completion notice keeps its single lower note (660 Hz) so the two events stay
+    distinguishable.
+  - Peak amplitude per note raised to `0.62` for a request and `0.55` for a
+    completion. Notes run through a shared `GainNode` master stage at `0.9`, which
+    leaves headroom so the sequence never clips.
+  - Notes now use an attack → held body → release envelope instead of a pure
+    exponential decay, so the tone stays audible across its whole length rather than
+    dropping below the audible threshold within the first few milliseconds.
+  - Request chime length grew from ≈0.26 s to ≈1.05 s; the completion chime from
+    0.18 s to 0.55 s.
+- `README.md` and `docs/README.zh.md` were updated to describe the new chime, and this
+  changelog was added.
+
+## [0.1.2] - 2026-11-16
+
+### Changed
+
+- Re-published as `0.1.2` after the `0.1.0` and `0.1.1` versions were withdrawn from
+  the npm registry shortly after release (npm does not allow a withdrawn version
+  number to be reused). There are no runtime changes from `0.1.1`; only the `version`
+  field and the version references in the READMEs differ.
+- The GitHub release for this version carries the same tarball that was published to
+  npm, so both channels install an identical build.
+
+## [0.1.1] - 2026-11-14
+
+### Changed
+
+- Install instructions now lead with the npm package name
+  (`dsh plugin --profile web add dsh-approval-popups`), with the release tarball
+  documented as an equivalent route, and the npm version badge was added.
+- Preview images are referenced through `raw.githubusercontent.com` at the release tag
+  so they render on the npm package page.
+- The Chinese README moved from `README.zh.md` to `docs/README.zh.md`.
+
+## [0.1.0] - 2026-11-14
+
+### Added
+
+- First release of the plugin: a bottom-right card stack in the DSH Web UI that
+  surfaces background Sessions' attention requests without switching conversations.
+  - Approval cards with **Allow once** / **Decline**.
+  - Question cards for single- and multi-select questions, including a free-text
+    "other" answer, per-question **Skip**, and one batch submit.
+  - Plan-review cards that render the plan and offer approve / decline.
+  - Completion cards that aggregate up to four recently finished Sessions into one
+    row list with **Open** and **Dismiss**.
+  - Pending requests are read from the shipped `uiSession.sessionStatus` projection;
+    completions are derived from a Session's live running flag with a settle delay so
+    the gap between turns does not announce a finish. Subagent Sessions never surface,
+    and the Session already on screen is never announced.
+  - Approved/declined answers settle the original pending request, so the waiting
+    Session continues instead of staying paused.
+  - One always-visible stack per window (`shell.overlay` slot), light/dark/third-party
+    themes via DSH theme tokens, and Chinese/English copy from the plugin's own locale
+    files.
+  - Synthesized WebAudio chime, no audio asset shipped; browsers gate it behind the
+    first click or keypress.
+  - 18 `node:test` smoke tests covering store behaviour, card layout, and the theme
+    palette.

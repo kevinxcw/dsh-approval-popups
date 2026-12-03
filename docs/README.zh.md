@@ -3,14 +3,14 @@
 给 DeepSeek Harness Web UI 加一组**跨会话提醒弹窗**：不用切走当前对话，就能在右下角处理后台会话的审批、提问和计划审阅，并看到刚刚跑完的会话。
 
 ![npm](https://img.shields.io/npm/v/dsh-approval-popups)
-![DSH 0.2.2-rc.1](https://img.shields.io/badge/DSH-0.2.2--rc.1-5B4BDB)
+![DSH 0.2.2-rc.5](https://img.shields.io/badge/DSH-0.2.2--rc.5-5B4BDB)
 ![License MIT](https://img.shields.io/badge/license-MIT-3DA639)
 
 [English](https://github.com/kevinxcw/dsh-approval-popups/blob/main/README.md) | 中文
 
-> **状态：0.1.2 预览版。** 针对 DSH `0.2.2-rc.1` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
+> **状态：0.1.3 预览版。** 针对 DSH `0.2.2-rc.5` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
 
-![审批、提问和结束提示堆叠在 DSH Web UI 的右下角](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.2/docs/assets/preview-zh-light.png)
+![审批、提问和结束提示堆叠在 DSH Web UI 的右下角](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.3/docs/assets/preview-zh-light.png)
 
 *示例会话 + 真实组件渲染；配色跟随当前主题。*
 
@@ -30,7 +30,7 @@ DSH 会在发起请求的那个会话里显示审批或提问，并在侧边栏�
 | 提问卡片 | 右下角卡片堆 | 选选项、输入自定义回答、逐题**跳过**，整批提交。 |
 | 计划审阅卡片 | 右下角卡片堆 | 阅读计划，选择**批准计划**或**打回**。 |
 | 结束提示卡片 | 右下角卡片堆 | 汇总最多 4 个刚刚结束的会话，**打开**其中一个，或**知道了**。 |
-| 提示音 | 扬声器 | 新请求响两声合成音；会话结束响一声更轻的单音。不打包任何音频文件。 |
+| 提示音 | 扬声器 | 新请求响三声递进的合成音；会话结束响一声更轻的单音。不打包任何音频文件。 |
 | 主题与语言 | 全局 | 跟随 DSH 的浅色、深色和第三方主题；文案跟随界面语言（中文 / English）。 |
 
 几个日常使用中容易踩到的细节：
@@ -57,10 +57,10 @@ dsh-approval-popups
 dsh plugin --profile web add dsh-approval-popups
 ```
 
-加 `@0.1.2` 锁定 registry 版本；不想用 npm 的话，也可以直接粘贴 release 压缩包地址，两者是同一份构建：
+加 `@0.1.3` 锁定 registry 版本；不想用 npm 的话，也可以直接粘贴 release 压缩包地址，两者是同一份构建：
 
 ```text
-https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.2/dsh-approval-popups-0.1.2.tgz
+https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.3/dsh-approval-popups-0.1.3.tgz
 ```
 
 DSH 会从 [npm registry](https://www.npmjs.com/package/dsh-approval-popups) 或压缩包安装；安装后如果插件处于关闭状态，手动启用。两种方式都包含构建好的 Client bundle，DSH 不需要执行构建脚本。
@@ -111,11 +111,11 @@ dsh --profile web --dump-config | grep -n -A3 dsh-approval-popups
 
 同一个组件在深色主题下的样子——卡片底色、主按钮文字和 hover 态都取自主题 token，第三方主题也能跟着变。
 
-<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.2/docs/assets/preview-zh-dark.png" alt="深色主题下的审批、提问和结束提示卡片" width="720">
+<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.3/docs/assets/preview-zh-dark.png" alt="深色主题下的审批、提问和结束提示卡片" width="720">
 
 ## 配置
 
-0.1.2 没有可配置项：插件不导出 `Config` schema，`cordis.patch.yml` 也不需要 `config:`。以下值是固定的：
+0.1.3 没有可配置项：插件不导出 `Config` schema，`cordis.patch.yml` 也不需要 `config:`。以下值是固定的：
 
 | 常量 | 值 | 原因 |
 |---|---|---|
@@ -129,11 +129,11 @@ dsh --profile web --dump-config | grep -n -A3 dsh-approval-popups
 
 | 项 | 值 |
 |---|---|
-| DSH | `0.2.2-rc.1`（`engines.dsh`；版本不匹配会拒绝加载，而不是半可用） |
+| DSH | `0.2.2-rc.5`（`engines.dsh`；版本不匹配会拒绝加载，而不是半可用） |
 | Node.js | `>=24.9.0`（跟随 DSH 运行时） |
 | 分发方式 | npm [`dsh-approval-popups`](https://www.npmjs.com/package/dsh-approval-popups) 与 GitHub release 压缩包 |
 | 组成 | 纯 Client half；Host 的 `apply()` 故意留空 |
-| 已验证环境 | macOS 26.6.2（arm64）、DSH Desktop 及其 Web UI，0.2.2-rc.1 |
+| 已验证环境 | macOS 26.6.2（arm64）；在 DSH Desktop 及其 Web UI `0.2.2-rc.5` 上通过兼容性预检 |
 | 界面语言 | 中文、English |
 
 Web Client 在浏览器支持时使用 `light-dark()`，否则退回到普通层色 token；两条路径都有 `test/render.smoke.mjs` 里的配色测试覆盖。
@@ -167,7 +167,7 @@ Web Client 在浏览器支持时使用 `light-dark()`，否则退回到普通层
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
 | 插件在列表里，但右下角没有卡片 | 其它会话都空闲；当前会话按设计不重复显示 | 在另一个会话里触发审批或提问，再切回来。 |
-| 报 `incompatible-version` 或 bundle 被拒绝 | `engines.dsh` 与当前 DSH 不匹配 | 使用 DSH `0.2.2-rc.1`，或安装对应版本构建出的插件。 |
+| 报 `incompatible-version` 或 bundle 被拒绝 | `engines.dsh` 与当前 DSH 不匹配 | 使用 DSH `0.2.2-rc.5`，或安装对应版本构建出的插件。 |
 | 从源码安装报 `Cannot find module .../lib/index.js` | `lib/` 不提交，目录还没构建 | 先在目录里执行 `pnpm install && pnpm build`，再重新安装。 |
 | 卡片提交时提示「当前版本不支持在此处提交」 | DSH 升级后改了 pending 的运行时字段 | 打开会话用原生卡片回答；然后升级插件。 |
 | 页面加载后没有声音 | 浏览器还没看到点击/按键，音频被自动播放策略拦住 | 在页面任意位置点一下，之后的通知就会响。 |
@@ -185,9 +185,13 @@ pnpm pack --dry-run
 
 `src/client.js` 故意用纯 JavaScript：Module Loader 直接执行这个 bundle，TypeScript 只用于空的 Host 入口。测试用打桩的 React/DOM 加载构建产物，并驱动 session 状态源，覆盖待处理收集、完成防抖、subagent 过滤、当前会话抑制、多题布局和主题配色。
 
-`lib/` 不提交。用 `link:` 安装本地目录前先构建；之后只改 Client 的改动由 HMR 或刷新页面生效。`pnpm pack --dry-run` 应包含 `lib/`、`cordis.patch.yml`、`locale/*.json`、`README.md`、`docs/README.zh.md`、`LICENSE` 和 `icon.svg`。
+`lib/` 不提交。用 `link:` 安装本地目录前先构建；之后只改 Client 的改动由 HMR 或刷新页面生效。`pnpm pack --dry-run` 应包含 `lib/`、`cordis.patch.yml`、`locale/*.json`、`README.md`、`CHANGELOG.md`、`docs/README.zh.md`、`docs/CHANGELOG.zh.md`、`LICENSE` 和 `icon.svg`。
 
-发布同时走两个渠道，共用同一份构建：先改 `version`，执行 `pnpm build && pnpm test`，然后 `npm publish`，再用 `pnpm pack` 的产物创建 `v<version>` 的 GitHub release。
+发布同时走两个渠道，共用同一份构建：先在 `CHANGELOG.zh.md` / `CHANGELOG.md` 补上当次记录，再改 `version`，执行 `pnpm build && pnpm test`，然后 `npm publish`，最后用 `pnpm pack` 的产物创建 `v<version>` 的 GitHub release。
+
+## 更新日志
+
+各版本改了什么记录在 [CHANGELOG.zh.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/CHANGELOG.zh.md)（英文原文：[CHANGELOG.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/CHANGELOG.md)）。
 
 ## 相关项目
 

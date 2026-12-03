@@ -3,14 +3,14 @@
 Cross-session approval, question and completion popups for the DeepSeek Harness Web UI: answer a background Session's request from the bottom-right corner of the conversation you are already in.
 
 ![npm](https://img.shields.io/npm/v/dsh-approval-popups)
-![DSH 0.2.2-rc.1](https://img.shields.io/badge/DSH-0.2.2--rc.1-5B4BDB)
+![DSH 0.2.2-rc.5](https://img.shields.io/badge/DSH-0.2.2--rc.5-5B4BDB)
 ![License MIT](https://img.shields.io/badge/license-MIT-3DA639)
 
 English | [中文](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/README.zh.md)
 
-> **Status: 0.1.2 preview.** Built against DSH `0.2.2-rc.1`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
+> **Status: 0.1.3 preview.** Built against DSH `0.2.2-rc.5`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
 
-![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.2/docs/assets/preview-en-light.png)
+![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.3/docs/assets/preview-en-light.png)
 
 *Sample Sessions rendered with the real component; colors follow the active theme.*
 
@@ -30,7 +30,7 @@ Not for you if you want operating-system notifications, a tray icon, or a deskto
 | Question card | Bottom-right stack | Pick options, type a custom answer, **skip** individual questions, and submit the batch. |
 | Plan review card | Bottom-right stack | Read the plan, then **Approve plan** or **Send back**. |
 | Completion card | Bottom-right stack | Up to four finished Sessions, aggregated; **Open** one or **Dismiss** the notice. |
-| Chime | Your speakers | Two synthesized notes for a new request; one softer note when a Session finishes. No audio file is shipped. |
+| Chime | Your speakers | Three rising synthesized notes for a new request; one softer note when a Session finishes. No audio file is shipped. |
 | Theme and locale | Everywhere | Follows DSH light, dark, and third-party themes; the copy follows the UI language (English / 中文). |
 
 Details that matter in daily use:
@@ -57,10 +57,10 @@ The same install works from the CLI on a Web profile:
 dsh plugin --profile web add dsh-approval-popups
 ```
 
-Append `@0.1.2` to pin the registry version, or paste the release tarball URL instead — it is the same build:
+Append `@0.1.3` to pin the registry version, or paste the release tarball URL instead — it is the same build:
 
 ```text
-https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.2/dsh-approval-popups-0.1.2.tgz
+https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.3/dsh-approval-popups-0.1.3.tgz
 ```
 
 DSH installs from the [npm registry](https://www.npmjs.com/package/dsh-approval-popups) or from the tarball; then enable the bundle if DSH leaves it switched off. Both routes ship the built Client bundle, so DSH does not run build scripts.
@@ -111,11 +111,11 @@ Session B: ask for a task that runs for about a minute, then switch back to Sess
 
 The same component in the dark theme — the card surface, primary button label, and hover states all come from theme tokens, so a third-party theme carries over too.
 
-<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.2/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
+<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.3/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
 
 ## Configuration
 
-There is nothing to configure in 0.1.2: the plugin exports no `Config` schema, and `cordis.patch.yml` needs no `config:`. These values are fixed by design:
+There is nothing to configure in 0.1.3: the plugin exports no `Config` schema, and `cordis.patch.yml` needs no `config:`. These values are fixed by design:
 
 | Constant | Value | Why |
 |---|---|---|
@@ -129,11 +129,11 @@ There is nothing to configure in 0.1.2: the plugin exports no `Config` schema, a
 
 | Item | Value |
 |---|---|
-| DSH | `0.2.2-rc.1` (`engines.dsh`; a mismatch is refused instead of loading half-working) |
+| DSH | `0.2.2-rc.5` (`engines.dsh`; a mismatch is refused instead of loading half-working) |
 | Node.js | `>=24.9.0` (inherited from the DSH runtime) |
 | Distribution | npm [`dsh-approval-popups`](https://www.npmjs.com/package/dsh-approval-popups) and the GitHub release tarball |
 | Half | Client-only; the Host `apply()` is intentionally empty |
-| Tested on | macOS 26.6.2 (arm64), DSH Desktop + Web UI at 0.2.2-rc.1 |
+| Tested on | macOS 26.6.2 (arm64); the compatibility preflight passes for DSH Desktop + Web UI at `0.2.2-rc.5` |
 | Interface language | English and 中文 |
 
 The Web Client uses `light-dark()` when the browser supports it and a plain layer token otherwise; both paths are covered by the palette test in `test/render.smoke.mjs`.
@@ -146,7 +146,7 @@ The Web Client uses `light-dark()` when the browser supports it and a plain laye
 - **Install-time network:** only while DSH installs or updates the plugin — it downloads the package from `registry.npmjs.org` (or the GitHub release URL you pasted). Once installed, the plugin makes no requests.
 - **Credentials:** none.
 - **Answers:** never sent until you click **Allow once**, **Reject**, **Submit answer**, **Approve plan**, or **Send back**. The answer travels through the Host's own pending object.
-- **Audio:** a short synthesized tone through the browser's audio context; no file is downloaded.
+- **Audio:** a few synthesized notes through the browser's audio context; no file is downloaded.
 - **Uninstall:** **Plugins** page → uninstall, or `dsh plugin --profile <profile> remove dsh-approval-popups`.
 - **Left behind after uninstall:** nothing.
 
@@ -167,7 +167,7 @@ Unofficial plugin: not maintained by, or bundled with, DeepSeek Harness.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Plugin is listed but no cards appear | Every other Session is idle; the Session on screen is intentionally excluded | Trigger an approval or question in another Session and switch back. |
-| `incompatible-version` or the bundle is refused | `engines.dsh` does not match the running DSH | Use DSH `0.2.2-rc.1`, or update the plugin to a release built for your version. |
+| `incompatible-version` or the bundle is refused | `engines.dsh` does not match the running DSH | Use DSH `0.2.2-rc.5`, or update the plugin to a release built for your version. |
 | Install from a checkout fails with `Cannot find module .../lib/index.js` | `lib/` is not committed; the checkout was never built | Run `pnpm install && pnpm build` in the checkout, then install the directory again. |
 | Submitting from a card shows "This version cannot submit from here" | The DSH upgrade renamed the runtime pending fields | Open the Session and answer in the shipped composer; update the plugin. |
 | No sound after loading the page | Browser autoplay policy has not seen a click or keypress yet | Click anywhere in the page once; the next notice rings. |
@@ -185,9 +185,15 @@ pnpm pack --dry-run
 
 `src/client.js` is plain JavaScript on purpose: the Module Loader evaluates the bundle directly, and TypeScript is only used for the empty Host entry. The tests load the built bundle with a stubbed React/DOM and drive the session-status source, covering pending collection, completion debounce, subagent filtering, current-Session suppression, the multi-question layout, and the theme palette.
 
-`lib/` is not committed. Build before installing a local checkout with `link:`; after that, Client-only changes are picked up by HMR or a page refresh. `pnpm pack --dry-run` should list `lib/`, `cordis.patch.yml`, `locale/*.json`, `README.md`, `docs/README.zh.md`, `LICENSE`, and `icon.svg`.
+`lib/` is not committed. Build before installing a local checkout with `link:`; after that, Client-only changes are picked up by HMR or a page refresh. `pnpm pack --dry-run` should list `lib/`, `cordis.patch.yml`, `locale/*.json`, `README.md`, `CHANGELOG.md`, `docs/README.zh.md`, `docs/CHANGELOG.zh.md`, `LICENSE`, and `icon.svg`.
 
-Releases go to both channels from the same build: bump `version`, run `pnpm build && pnpm test`, then `npm publish`, and attach the `pnpm pack` tarball to a GitHub release tagged `v<version>`.
+Releases go to both channels from the same build: add the dated entry to `CHANGELOG.md` and `docs/CHANGELOG.zh.md`, bump `version`, run `pnpm build && pnpm test`, then `npm publish`, and attach the `pnpm pack` tarball to a GitHub release tagged `v<version>`.
+
+## Changelog
+
+Release history and the changes in each version are recorded in
+[CHANGELOG.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/CHANGELOG.md)
+(Chinese: [更新日志](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/CHANGELOG.zh.md)).
 
 ## Related projects
 

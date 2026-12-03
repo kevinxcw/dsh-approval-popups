@@ -287,13 +287,13 @@ test('a new request rings the chime exactly once', async () => {
     pendingInteraction: approval,
     completionUnread: false,
   }]]))
-  assert.equal(audio.oscillators, 2, 'two-note attention chime')
+  assert.equal(audio.oscillators, 3, 'three-note attention chime')
 
   harness.publish(new Map([['s1', {
     running: false,
     pendingInteraction: approval,
     completionUnread: false,
   }]]))
-  assert.equal(audio.oscillators, 2, 'the same request does not ring twice')
+  assert.equal(audio.oscillators, 3, 'the same request does not ring twice')
   harness.teardown()
 })

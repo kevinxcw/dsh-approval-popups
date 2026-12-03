@@ -208,14 +208,20 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Short synthesized attention tone. No audio asset ships with the plugin.
-     * Browsers gate audio behind a user gesture, so the context is created on
-     * the first interaction and every later notification reuses it.
+     * Attention tone. No audio asset ships with the plugin. Browsers gate audio
+     * behind a user gesture, so the context is created on the first interaction
+     * and every later notification reuses it.
      *
      * @returns `listen` for the one-time unlock effect and `play` for notices.
      */
     function createChime() {
+      /** Peak amplitude per note. Under a master stage of 0.9 this stays just
+       * below full scale, so the chime is loud without hard clipping. */
+      const REQUEST_PEAK = 0.62
+      const DONE_PEAK = 0.55
+
       let context
+      let master
 
       const ensure = () => {
         if (context !== undefined) return context
@@ -225,8 +231,14 @@ window.__ModuleLoader__.load({
         if (Ctor === undefined) return undefined
         try {
           context = new Ctor()
+          // One shared output stage: keeps the notes summing without clipping
+          // while still leaving headroom for the loudest pair.
+          master = context.createGain()
+          master.gain.setValueAtTime(0.9, 0)
+          master.connect(context.destination)
         } catch {
           context = undefined
+          master = undefined
         }
         return context
       }
@@ -242,11 +254,15 @@ window.__ModuleLoader__.load({
         const gain = audio.createGain()
         oscillator.type = 'sine'
         oscillator.frequency.setValueAtTime(frequency, start)
+        // Attack, then a slow body decay and a short release. A pure exponential
+        // fall from the peak would spend most of its length inaudible, so the
+        // tone is held near half level for the first part of its life.
         gain.gain.setValueAtTime(0.0001, start)
-        gain.gain.exponentialRampToValueAtTime(peak, start + 0.02)
+        gain.gain.exponentialRampToValueAtTime(peak, start + 0.015)
+        gain.gain.exponentialRampToValueAtTime(peak * 0.6, start + duration * 0.5)
         gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
         oscillator.connect(gain)
-        gain.connect(audio.destination)
+        gain.connect(master ?? audio.destination)
         oscillator.start(start)
         oscillator.stop(start + duration + 0.03)
       }
@@ -280,11 +296,14 @@ window.__ModuleLoader__.load({
           try {
             const now = audio.currentTime + 0.02
             if (kind === 'done') {
-              note(audio, 660, now, 0.18, 0.05)
+              note(audio, 660, now, 0.55, DONE_PEAK)
               return
             }
-            note(audio, 740, now, 0.12, 0.06)
-            note(audio, 988, now + 0.1, 0.16, 0.06)
+            // Three rising notes, spaced far enough apart to read as three
+            // distinct rings rather than one smeared tone.
+            note(audio, 740, now, 0.26, REQUEST_PEAK)
+            note(audio, 988, now + 0.3, 0.26, REQUEST_PEAK)
+            note(audio, 1319, now + 0.6, 0.45, REQUEST_PEAK)
           } catch {
             // Best effort: a blocked AudioContext must never break the card.
           }
@@ -916,7 +935,16 @@ window.__ModuleLoader__.load({
       if (cards.length === 0) return null
       return h(
         'div',
-        { className: 'att-root', role: 'region', 'aria-label': t('region') },
+        {
+          className: 'att-root',
+          role: 'region',
+          'aria-label': t('region'),
+          // DSH 0.2.2-rc.2 narrowed macOS Desktop's automatic no-drag exclusion to
+          // `data-window-drag` rows. This overlay is not inside one, but on a very
+          // short window it can cover the header, so it declares its own region:
+          // clicks and scrolls inside the stack must not start a window drag.
+          'data-window-drag-exclude': true,
+        },
         cards,
       )
     }
