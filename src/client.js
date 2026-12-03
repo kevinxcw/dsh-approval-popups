@@ -316,7 +316,8 @@ window.__ModuleLoader__.load({
      * shipped `uiSession.sessionStatus` projection; completion is the edge of a
      * session's live running flag, debounced so a between-turn gap does not
      * announce a finish. A completion notice is withdrawn as soon as its
-     * Session is opened in the main view.
+     * Session is opened in the main view, but the finish chime rings either
+     * way: the card is what "already read" suppresses, not the sound.
      *
      * @param ctx - Client root context with `sessions` and `uiSession`.
      * @param notify - Called for each newly arrived request or finish.
@@ -401,11 +402,15 @@ window.__ModuleLoader__.load({
           const state = statusOf()?.get(id)
           if (state !== undefined && (state.running === true || state.pendingInteraction !== undefined)) return
           if (isSubagent(id)) return
-          // An opened Session already shows the result. Treat the main view as
-          // the acknowledgement even while the window is in the background:
-          // stacking a card over a transcript the user has open is what this
-          // plugin is meant to avoid.
-          if (id === currentSessionId()) return
+          // An opened Session already shows the result, so it never gets a card,
+          // even while the window is in the background: stacking a card over a
+          // transcript the user has open is what this plugin is meant to avoid.
+          // The finish still rings, because the Session you are watching is the
+          // one whose ending is easiest to miss.
+          if (id === currentSessionId()) {
+            notify('done')
+            return
+          }
           completions = [
             { sessionId: id, at: Date.now() },
             ...completions.filter((entry) => entry.sessionId !== id),

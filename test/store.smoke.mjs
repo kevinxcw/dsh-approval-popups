@@ -272,18 +272,37 @@ test('the session already on screen is not announced', async () => {
   harness.teardown()
 })
 
-test('an open session stays unannounced while the window is hidden', async () => {
+test('the session on screen still rings when it finishes', async () => {
   const harness = createHarness({
     sessions: sessionsOf({ s1: { retainedBy: { mainView: 1 } } }),
     initialStatus: new Map([['s1', { running: true, completionUnread: false }]]),
   })
   const { store } = await harness.apply()
+  const audio = cachedBundle.audio
+  audio.oscillators = 0
+
+  harness.publish(new Map([['s1', { running: false, completionUnread: false }]]))
+  await sleep(1750)
+  assert.equal(store.getSnapshot().completions.length, 0, 'no card over an open transcript')
+  assert.equal(audio.oscillators, 1, 'one finish note')
+  harness.teardown()
+})
+
+test('the session on screen rings even while the window is hidden', async () => {
+  const harness = createHarness({
+    sessions: sessionsOf({ s1: { retainedBy: { mainView: 1 } } }),
+    initialStatus: new Map([['s1', { running: true, completionUnread: false }]]),
+  })
+  const { store } = await harness.apply()
+  const audio = cachedBundle.audio
   const visibility = globalThis.document.visibilityState
   globalThis.document.visibilityState = 'hidden'
+  audio.oscillators = 0
 
   harness.publish(new Map([['s1', { running: false, completionUnread: false }]]))
   await sleep(1750)
   assert.equal(store.getSnapshot().completions.length, 0)
+  assert.equal(audio.oscillators, 1)
 
   globalThis.document.visibilityState = visibility
   harness.teardown()
