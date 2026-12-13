@@ -978,22 +978,39 @@ window.__ModuleLoader__.load({
     const inject = ['slots', 'locale', 'sessions', 'uiSession', 'uiWorkspace']
 
     function apply(ctx) {
-      ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-approval-popups: dictionaries')
-      ctx.effect(() => installStyles(), 'dsh-approval-popups: styles')
+      // Every contribution is isolated: a Client service that is late, absent,
+      // or throwing must never take the card stack down with it. Cordis
+      // discards the whole plugin fiber when `apply` throws, so one failed
+      // subscription used to leave the overlay without a single occupant —
+      // the plugin loaded and looked enabled while showing nothing.
+      const guard = (label, run) => {
+        try {
+          return run()
+        } catch (error) {
+          console.error(`[dsh-approval-popups] ${label}`, error)
+          return undefined
+        }
+      }
+
+      guard('dictionaries', () => ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-approval-popups: dictionaries'))
+      guard('styles', () => ctx.effect(() => installStyles(), 'dsh-approval-popups: styles'))
 
       const chime = createChime()
-      ctx.effect(() => chime.listen(), 'dsh-approval-popups: audio unlock')
+      guard('audio unlock', () => ctx.effect(() => chime.listen(), 'dsh-approval-popups: audio unlock'))
       const store = createAttentionStore(ctx, (kind) => chime.play(kind))
+      guard('store', () => ctx.effect(() => () => store.dispose(), 'dsh-approval-popups: store'))
 
-      ctx.effect(() => {
+      // `uiSession.sessionStatus` is a sub-service that
+      // `@deepseek-ai/dsh-client-ui-session-status` contributes onto the
+      // `uiSession` service. Injecting `uiSession` alone only guarantees the
+      // parent, so this waits for the provider with `ctx.inject` instead of
+      // dereferencing a member that may not exist yet.
+      guard('session status', () => ctx.inject(['uiSession.sessionStatus'], (scoped) => {
         const read = () => store.refresh()
-        const dispose = ctx.uiSession.sessionStatus.subscribe(read)
+        const dispose = scoped.uiSession.sessionStatus.subscribe(read)
         read()
-        return () => {
-          dispose()
-          store.dispose()
-        }
-      }, 'dsh-approval-popups: session status')
+        return () => dispose()
+      }))
 
       // The sidebar opens a Session through the Session Controller, which
       // retains it as `mainView` and republishes the list row. Watching the

@@ -59,6 +59,11 @@ function createHarness({ sessions, initialStatus }) {
       effects.push(dispose)
       return () => dispose?.()
     },
+    inject(_deps, callback) {
+      const dispose = callback(ctx)
+      effects.push(dispose)
+      return () => dispose?.()
+    },
     locale: {
       register: () => () => {},
       bind: () => t,
