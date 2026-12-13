@@ -7,6 +7,22 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-13
+
+### Fixed
+
+- **The cards actually read the status table now.** `0.1.7` waited for
+  `uiSession.sessionStatus` with `ctx.inject`, but the store kept reading
+  `ctx.uiSession.sessionStatus` through the plugin's own context. Cordis admits
+  a dotted service name only on a fiber that declares it in `inject`, so that
+  read throws `cannot get property "uiSession.sessionStatus" without inject` —
+  the stack was mounted and stayed empty forever. The provider now hands the
+  source to the store (`attachStatus`), and the store never resolves a service
+  itself.
+- **A regression test pins the access rule.** The suite models the plugin
+  context refusing the dotted member while the injected scoped context resolves
+  it, so a future refactor cannot quietly reintroduce a read that throws.
+
 ## [0.1.7] - 2026-12-13
 
 ### Fixed

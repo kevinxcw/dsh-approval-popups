@@ -7,6 +7,20 @@
 
 ## [未发布]
 
+## [0.1.8] - 2026-12-13
+
+### 修复
+
+- **卡片终于真的读到状态表了。** `0.1.7` 用 `ctx.inject` 等到了
+  `uiSession.sessionStatus`，但 store 仍然从插件自己的 ctx 上读
+  `ctx.uiSession.sessionStatus`。Cordis 只允许在自己的 fiber `inject` 里声明过
+  该点号服务的上下文访问它，所以那次读取会抛
+  `cannot get property "uiSession.sessionStatus" without inject`——卡片堆挂上了，
+  却永远是空的。现在由提供方把数据源交给 store（`attachStatus`），store 不再
+  自己去解析服务。
+- **用回归测试锁住访问规则。** 测试里同时模拟“插件上下文拒绝点号成员”和
+  “注入后的 scoped 上下文能解析”，以后的重构没法再悄悄把会抛错的读取加回来。
+
 ## [0.1.7] - 2026-12-13
 
 ### 修复
