@@ -7,6 +7,21 @@
 
 ## [未发布]
 
+## [0.1.7] - 2026-12-13
+
+### 修复
+
+- **DSH `0.3.0-rc.1` 下卡片堆不再消失。** `apply` 读取
+  `uiSession.sessionStatus` 时，Cordis 只保证 `uiSession` 存在：状态表是
+  `@deepseek-ai/dsh-client-ui-session-status` 合并到父服务上的子服务，而
+  `0.3.0` 的客户端调度会让它晚于本插件就绪。未加保护的 `.subscribe` 抛错后，
+  Cordis 会丢弃整个插件 fiber，插件显示为启用却完全没有注册 overlay，界面上
+  什么都看不到。现在改用 `ctx.inject(['uiSession.sessionStatus'], …)` 等待
+  服务就绪。
+- **单项失败不再拖垮整个插件。** 词典注册、样式注入、音频解锁、store、
+  状态订阅和会话列表监听各自隔离：任何一项抛错只会在控制台打印
+  `[dsh-approval-popups] <步骤>`，卡片堆仍然会注册。
+
 ## [0.1.6] - 2026-12-13
 
 ### 变更

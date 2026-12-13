@@ -7,6 +7,24 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-13
+
+### Fixed
+
+- **The card stack no longer disappears under DSH `0.3.0-rc.1`.** `apply` read
+  `uiSession.sessionStatus` while the Client only guaranteed `uiSession`
+  existed: the status table is a sub-service that
+  `@deepseek-ai/dsh-client-ui-session-status` contributes onto the parent
+  service, and `0.3.0` schedules Client entries so it can arrive after this
+  plugin. The unguarded `.subscribe` threw, Cordis disposed the whole plugin
+  fiber, and the plugin stayed *enabled* while registering no overlay occupant
+  at all. The subscription now waits with
+  `ctx.inject(['uiSession.sessionStatus'], …)`.
+- **A failing contribution can no longer unmount the plugin.** Dictionaries,
+  styles, the audio unlock, the store, the status subscription, and the
+  Session-list watcher each run in isolation: one throwing logs
+  `[dsh-approval-popups] <step>` and the card stack still registers.
+
 ## [0.1.6] - 2026-12-13
 
 ### Changed
