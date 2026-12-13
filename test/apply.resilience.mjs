@@ -2,11 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 /**
- * `apply` must always end with the overlay registered, even when a Client
- * service arrives late or one contribution throws. DSH 0.3.0 changed Client
- * entry scheduling: `uiSession` exists before `uiSession.sessionStatus`, and a
- * throw in `apply` disposes the whole plugin fiber — the plugin loaded and
- * stayed enabled while rendering nothing at all.
+ * `apply` must always end with the overlay registered, and the store must only
+ * read the status table through the source the provider hands in.
+ *
+ * `uiSession.sessionStatus` is a dotted Cordis service. Cordis admits such a
+ * name only on a fiber that declares it in `inject`, so reading it through the
+ * plugin's own context throws `cannot get property ... without inject`. DSH
+ * 0.3.0 moved the status table into that shape; 0.1.6 threw inside `apply` (no
+ * overlay at all) and 0.1.7 registered the overlay but kept reading through the
+ * plugin context (an enabled plugin with a permanently empty store).
  */
 
 let cachedBundle
@@ -52,14 +56,33 @@ const locale = {
 }
 
 /**
- * Client harness whose `uiSession.sessionStatus` is not there yet and whose
- * `ctx.inject` defers its callback, the way Cordis waits for a sub-service.
+ * Client harness with the real access rule in place: the plugin context refuses
+ * the dotted member, while the context `ctx.inject` hands its callback resolves
+ * it.
  */
 function createHarness({ throwOn } = {}) {
   const effects = []
   const deferred = []
-  const errors = []
+  const listeners = new Set()
+  const logged = []
+  let rows = {}
+  let status = new Map()
   let registered
+
+  const source = {
+    getSnapshot: () => status,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }
+
+  const outerUiSession = {}
+  Object.defineProperty(outerUiSession, 'sessionStatus', {
+    get() {
+      throw new Error('cannot get property "uiSession.sessionStatus" without inject')
+    },
+  })
 
   const ctx = {
     effect(fn, label) {
@@ -69,12 +92,12 @@ function createHarness({ throwOn } = {}) {
       return () => dispose?.()
     },
     inject(_deps, callback) {
-      deferred.push((scope) => callback(scope ?? ctx))
+      deferred.push(() => callback({ ...ctx, uiSession: { sessionStatus: source } }))
       return () => {}
     },
     locale,
-    sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
-    uiSession: {},
+    sessions: { list: { getSnapshot: () => ({ byId: rows }), subscribe: () => () => {} } },
+    uiSession: outerUiSession,
     uiWorkspace: { openSession() {} },
     slots: {
       inject(_name, callback) {
@@ -88,11 +111,18 @@ function createHarness({ throwOn } = {}) {
   }
 
   return {
-    errors,
-    deferred,
     ctx,
+    deferred,
+    logged,
     get registered() {
       return registered
+    },
+    publish(next) {
+      status = next
+      for (const listener of [...listeners]) listener()
+    },
+    setRows(next) {
+      rows = next
     },
     async apply() {
       const bundle = await loadBundle()
@@ -109,48 +139,41 @@ function createHarness({ throwOn } = {}) {
   }
 }
 
-test('the overlay registers before uiSession.sessionStatus exists', async () => {
+const pendingStatus = () => new Map([['s1', {
+  running: false,
+  pendingInteraction: { key: 'approval:1', kind: 'approval', answer: async () => {} },
+}]])
+
+test('the overlay registers even though the plugin context cannot read the dotted service', async () => {
   const harness = createHarness()
   const registration = await harness.apply()
 
   assert.ok(registration, 'the overlay row must be registered')
   assert.equal(registration.options.name, 'shell.overlay')
   assert.equal(registration.options.id, 'dsh-approval-popups.stack')
-  assert.equal(harness.deferred.length, 1, 'the status subscription waits instead of throwing')
+  assert.equal(harness.deferred.length, 1, 'the status subscription waits for the provider')
   harness.teardown()
 })
 
-test('the deferred subscription follows the status service once it is provided', async () => {
+test('reading the dotted service through the plugin context throws, as Cordis does', () => {
+  const harness = createHarness()
+  assert.throws(() => harness.ctx.uiSession.sessionStatus, /without inject/)
+})
+
+test('the store follows the source the provider attaches', async () => {
   const harness = createHarness()
   const registration = await harness.apply()
-
-  const listeners = new Set()
-  let status = new Map()
-  // The provider arrives after our apply ran.
-  assert.equal(harness.deferred.length, 1)
-
-  // Cordis merges a sub-service onto the parent service instance, so the root
-  // context sees `uiSession.sessionStatus` as soon as the provider registers.
-  harness.ctx.uiSession.sessionStatus = {
-    getSnapshot: () => status,
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-  }
-  const { deferred } = harness
   const store = registration.options.inject().store
+
   assert.equal(store.getSnapshot().pending.length, 0)
+  const dispose = harness.deferred[0]()
+  assert.equal(harness.listeners, undefined)
 
-  const dispose = deferred[0]()
-  assert.equal(listeners.size, 1)
+  harness.publish(pendingStatus())
+  assert.equal(store.getSnapshot().pending.length, 1, 'a pending approval reaches the card stack')
 
-  status = new Map([['s1', {
-    running: false,
-    pendingInteraction: { key: 'approval:1', kind: 'approval', answer: async () => {} },
-  }]])
-  for (const listener of [...listeners]) listener()
-  assert.equal(store.getSnapshot().pending.length, 1)
+  harness.publish(new Map())
+  assert.equal(store.getSnapshot().pending.length, 0, 'clearing the request clears the card')
 
   dispose?.()
   harness.teardown()

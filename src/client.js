@@ -333,10 +333,19 @@ window.__ModuleLoader__.load({
       let primed = false
       let armed = false
       let disposed = false
+      // `uiSession.sessionStatus` is a dotted Cordis service: reading it needs
+      // the name in the reading fiber's own `inject`, so the store cannot look
+      // it up on this context. The provider hands the source in instead.
+      let statusSource
 
       const statusOf = () => {
-        const source = ctx.uiSession === undefined ? undefined : ctx.uiSession.sessionStatus
-        return source === undefined ? undefined : source.getSnapshot()
+        if (statusSource === undefined) return undefined
+        try {
+          return statusSource.getSnapshot()
+        } catch (error) {
+          console.error('[dsh-approval-popups] could not read session status', error)
+          return undefined
+        }
       }
 
       const emit = () => {
@@ -491,6 +500,12 @@ window.__ModuleLoader__.load({
           return snapshot
         },
         refresh,
+        attachStatus(source) {
+          statusSource = source
+        },
+        detachStatus() {
+          statusSource = undefined
+        },
         dispose() {
           disposed = true
           for (const timer of timers.values()) clearTimeout(timer)
@@ -1001,15 +1016,22 @@ window.__ModuleLoader__.load({
       guard('store', () => ctx.effect(() => () => store.dispose(), 'dsh-approval-popups: store'))
 
       // `uiSession.sessionStatus` is a sub-service that
-      // `@deepseek-ai/dsh-client-ui-session-status` contributes onto the
-      // `uiSession` service. Injecting `uiSession` alone only guarantees the
-      // parent, so this waits for the provider with `ctx.inject` instead of
-      // dereferencing a member that may not exist yet.
+      // `uiSession.sessionStatus` is a dotted Cordis service provided by
+      // `@deepseek-ai/dsh-client-ui-session-status`. Cordis admits a dotted name
+      // only on a fiber that declares it in `inject`; reading it through this
+      // plugin's own context throws `cannot get property ... without inject`.
+      // The scoped context `ctx.inject` hands the callback can read it, so the
+      // provider passes the source in rather than letting the store look it up.
       guard('session status', () => ctx.inject(['uiSession.sessionStatus'], (scoped) => {
+        const source = scoped.uiSession.sessionStatus
+        store.attachStatus(source)
         const read = () => store.refresh()
-        const dispose = scoped.uiSession.sessionStatus.subscribe(read)
+        const dispose = source.subscribe(read)
         read()
-        return () => dispose()
+        return () => {
+          dispose()
+          store.detachStatus()
+        }
       }))
 
       // The sidebar opens a Session through the Session Controller, which
