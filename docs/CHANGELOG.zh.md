@@ -7,6 +7,20 @@
 
 ## [未发布]
 
+## [0.1.6] - 2026-12-13
+
+### 变更
+
+- **适配 DSH `0.3.0-rc.1`。** `engines.dsh` 从精确的 `0.2.2-rc.5` 改为范围
+  `^0.3.0-rc.1`：DSH 升级到 `0.3.0` 正式版或后续 `0.3.x` 时，插件不会被兼容性
+  预检拒绝。`@deepseek-ai/cordis` 同步升到 `4.2.0`，与运行时一致。
+- **运行时代码无需改动。** 插件用到的客户端接口在 `0.3.0-rc.1` 中形状不变：
+  `shell.overlay` 插槽注册、`ctx.locale.register`/`resolveText`、
+  `uiSession.sessionStatus`（运行标记、`pendingInteraction`）、带
+  `retainedBy.mainView` 的 `sessions.list`，以及 `uiWorkspace.openSession`。
+  待处理的审批与提问对象仍然提供 `toolName`、`reason`、`displayReason`、
+  `questions` 和 `answer()`，载荷格式一致。
+
 ## [0.1.5] - 2026-12-03
 
 ### 修复

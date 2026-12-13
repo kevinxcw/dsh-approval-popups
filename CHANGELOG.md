@@ -7,6 +7,24 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-13
+
+### Changed
+
+- **Built for DSH `0.3.0-rc.1`.** `engines.dsh` is now a range
+  (`^0.3.0-rc.1`) instead of the exact `0.2.2-rc.5` pin, so the DSH `0.3.0`
+  release and later `0.3.x` builds keep loading the plugin instead of being
+  refused by the compatibility preflight. `@deepseek-ai/cordis` moves to
+  `4.2.0` to match the runtime.
+- **No runtime code changes were needed.** The Client surfaces this plugin
+  uses still have the same shape in `0.3.0-rc.1`: `shell.overlay` slot
+  registration, `ctx.locale.register`/`resolveText`,
+  `uiSession.sessionStatus` (running flag, `pendingInteraction`),
+  `sessions.list` with `retainedBy.mainView`, and
+  `uiWorkspace.openSession`. The pending approval and question objects still
+  expose `toolName`, `reason`, `displayReason`, `questions`, and `answer()`
+  with the same payloads.
+
 ## [0.1.5] - 2026-12-03
 
 ### Fixed

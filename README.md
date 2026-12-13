@@ -3,14 +3,14 @@
 Cross-session approval, question and completion popups for the DeepSeek Harness Web UI: answer a background Session's request from the bottom-right corner of the conversation you are already in.
 
 ![npm](https://img.shields.io/npm/v/dsh-approval-popups)
-![DSH 0.2.2-rc.5](https://img.shields.io/badge/DSH-0.2.2--rc.5-5B4BDB)
+![DSH 0.3.0-rc.1](https://img.shields.io/badge/DSH-0.3.0--rc.1-5B4BDB)
 ![License MIT](https://img.shields.io/badge/license-MIT-3DA639)
 
 English | [中文](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/README.zh.md)
 
-> **Status: 0.1.5 preview.** Built against DSH `0.2.2-rc.5`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
+> **Status: 0.1.6 preview.** Built against DSH `0.3.0-rc.1`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
 
-![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.5/docs/assets/preview-en-light.png)
+![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.6/docs/assets/preview-en-light.png)
 
 *Sample Sessions rendered with the real component; colors follow the active theme.*
 
@@ -57,10 +57,10 @@ The same install works from the CLI on a Web profile:
 dsh plugin --profile web add dsh-approval-popups
 ```
 
-Append `@0.1.5` to pin the registry version, or paste the release tarball URL instead — it is the same build:
+Append `@0.1.6` to pin the registry version, or paste the release tarball URL instead — it is the same build:
 
 ```text
-https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.5/dsh-approval-popups-0.1.5.tgz
+https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.6/dsh-approval-popups-0.1.6.tgz
 ```
 
 DSH installs from the [npm registry](https://www.npmjs.com/package/dsh-approval-popups) or from the tarball; then enable the bundle if DSH leaves it switched off. Both routes ship the built Client bundle, so DSH does not run build scripts.
@@ -111,11 +111,11 @@ Session B: ask for a task that runs for about a minute, then switch back to Sess
 
 The same component in the dark theme — the card surface, primary button label, and hover states all come from theme tokens, so a third-party theme carries over too.
 
-<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.5/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
+<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.6/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
 
 ## Configuration
 
-There is nothing to configure in 0.1.5: the plugin exports no `Config` schema, and `cordis.patch.yml` needs no `config:`. These values are fixed by design:
+There is nothing to configure in 0.1.6: the plugin exports no `Config` schema, and `cordis.patch.yml` needs no `config:`. These values are fixed by design:
 
 | Constant | Value | Why |
 |---|---|---|
@@ -129,11 +129,11 @@ There is nothing to configure in 0.1.5: the plugin exports no `Config` schema, a
 
 | Item | Value |
 |---|---|
-| DSH | `0.2.2-rc.5` (`engines.dsh`; a mismatch is refused instead of loading half-working) |
+| DSH | `^0.3.0-rc.1` (`engines.dsh`; the range accepts `0.3.x`, and a mismatch is refused instead of loading half-working) |
 | Node.js | `>=24.9.0` (inherited from the DSH runtime) |
 | Distribution | npm [`dsh-approval-popups`](https://www.npmjs.com/package/dsh-approval-popups) and the GitHub release tarball |
 | Half | Client-only; the Host `apply()` is intentionally empty |
-| Tested on | macOS 26.6.2 (arm64); the compatibility preflight passes for DSH Desktop + Web UI at `0.2.2-rc.5` |
+| Tested on | macOS 26.6.2 (arm64); the compatibility preflight passes for DSH Desktop + Web UI at `0.3.0-rc.1` |
 | Interface language | English and 中文 |
 
 The Web Client uses `light-dark()` when the browser supports it and a plain layer token otherwise; both paths are covered by the palette test in `test/render.smoke.mjs`.
@@ -167,7 +167,7 @@ Unofficial plugin: not maintained by, or bundled with, DeepSeek Harness.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Plugin is listed but no cards appear | Every other Session is idle; the Session on screen is intentionally excluded | Trigger an approval or question in another Session and switch back. |
-| `incompatible-version` or the bundle is refused | `engines.dsh` does not match the running DSH | Use DSH `0.2.2-rc.5`, or update the plugin to a release built for your version. |
+| `incompatible-version` or the bundle is refused | `engines.dsh` does not match the running DSH | Use a DSH release inside the plugin's `engines.dsh` range (`^0.3.0-rc.1`), or install a plugin release built for your DSH. |
 | Install from a checkout fails with `Cannot find module .../lib/index.js` | `lib/` is not committed; the checkout was never built | Run `pnpm install && pnpm build` in the checkout, then install the directory again. |
 | Submitting from a card shows "This version cannot submit from here" | The DSH upgrade renamed the runtime pending fields | Open the Session and answer in the shipped composer; update the plugin. |
 | No sound after loading the page | Browser autoplay policy has not seen a click or keypress yet | Click anywhere in the page once; the next notice rings. |
