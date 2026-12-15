@@ -7,6 +7,8 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
 ### Fixed
 
 - **An unfinished question answer survives opening its Session.** The question
