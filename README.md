@@ -36,6 +36,7 @@ Not for you if you want operating-system notifications, a tray icon, or a deskto
 Details that matter in daily use:
 
 - **The Session on screen is not duplicated.** The shipped composer already shows its approval or question, so the stack hides that Session's pending card and leaves the decision there.
+- **An unfinished answer follows you into the main view.** Typed text, selected options and skips live in the plugin's store instead of the mounted card. Opening the Session makes the popup card disappear while the main-view composer takes over with the same draft, so switching views never asks you to type it again.
 - **Answers are real answers.** Cards call the same pending object the composer uses, so the Host waterfall settles exactly once and the original card disappears together with this one.
 - **Single-select questions** treat the custom field as the alternative answer: focusing it moves the selected look off the options (typed text is kept but inactive), and clicking an option takes it back. **Multi-select questions** submit the chosen options and the custom text together.
 - **Tall stacks scroll.** Cards never get taller than `72vh`; the stack itself scrolls, and the page underneath stays clickable outside the cards.
@@ -170,6 +171,7 @@ Unofficial plugin: not maintained by, or bundled with, DeepSeek Harness.
 - **Multiple windows** each show their own stack; answering in one removes the card in the other on the next status publication.
 - **Audio needs one interaction.** Under the browser autoplay policy, the chime is muted until you click or type once after loading the page.
 - **Mode detection uses the Session list row.** Subagent and side classification comes from `sessions.list` (`origin` / subagent identity). A Session whose row is not loaded yet is treated as a regular Session.
+- **Question drafts live in the current page.** An unsubmitted answer in the popup survives opening other Sessions and switching views, but reloading or closing the Web UI discards it.
 
 ## Troubleshooting
 
@@ -188,7 +190,7 @@ Unofficial plugin: not maintained by, or bundled with, DeepSeek Harness.
 pnpm install
 pnpm build       # tsc for the Host entry, then copies src/client.js to lib/client.js
 pnpm typecheck
-pnpm test        # pretest builds, then runs 29 node:test cases
+pnpm test        # pretest builds, then runs 30 node:test cases
 pnpm pack --dry-run
 ```
 

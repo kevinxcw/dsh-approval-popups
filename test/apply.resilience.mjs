@@ -119,7 +119,7 @@ function createHarness({ throwOn } = {}) {
         return () => dispose?.()
       },
       register(options, component) {
-        registered = { options, component }
+        if (options.name === 'shell.overlay') registered = { options, component }
         return () => {}
       },
     },

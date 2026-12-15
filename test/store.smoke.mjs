@@ -154,7 +154,7 @@ function createHarness({ sessions, initialStatus }) {
       },
       register(options, component) {
         if (options.name === 'settings.section') configPage = { options, component }
-        else registered = { options, component }
+        else if (options.name === 'shell.overlay') registered = { options, component }
         return () => {}
       },
     },

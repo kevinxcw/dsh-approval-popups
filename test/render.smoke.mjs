@@ -98,7 +98,7 @@ function createHarness({ sessions, initialStatus }) {
         return () => dispose?.()
       },
       register(_options, component) {
-        registered = { options: _options, component }
+        if (_options.name === 'shell.overlay') registered = { options: _options, component }
         return () => {}
       },
     },

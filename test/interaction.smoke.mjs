@@ -47,6 +47,7 @@ function createHarness({ sessions, initialStatus }) {
   let status = initialStatus
   let registered
   let configPage
+  let composer
   const mutateCalls = []
   const configListeners = new Set()
   let configValue = { modes: { session: true, subagent: false, side: true } }
@@ -101,7 +102,8 @@ function createHarness({ sessions, initialStatus }) {
       },
       register(options, component) {
         if (options.name === 'settings.section') configPage = { options, component }
-        else registered = { options, component }
+        else if (options.name === 'conversation.composer') composer = { options, component }
+        else if (options.name === 'shell.overlay') registered = { options, component }
         return () => {}
       },
     },
@@ -119,6 +121,7 @@ function createHarness({ sessions, initialStatus }) {
         component: registered.component,
         props: registered.options.inject(),
         configPage,
+        composer,
         configForm,
         mutateCalls,
       }
@@ -136,31 +139,46 @@ function createHarness({ sessions, initialStatus }) {
 const sessions = { s1: { id: 's1', title: 'Session one', retainedBy: { mainView: 0 } } }
 
 async function mountQuestion(question) {
+  const rows = {
+    s1: { id: 's1', title: 'Session one', retainedBy: { mainView: 0 } },
+  }
   const harness = createHarness({
-    sessions,
+    sessions: rows,
     initialStatus: new Map([['s1', { running: false, completionUnread: false }]]),
   })
-  const { component, props } = await harness.apply()
+  const { component, props, composer } = await harness.apply()
+  const pendingInteraction = {
+    key: `question:${question.id}`,
+    kind: 'question',
+    answer: async () => {},
+    questions: [question],
+  }
   harness.publish(new Map([['s1', {
     running: false,
     completionUnread: false,
-    pendingInteraction: {
-      key: `question:${question.id}`,
-      kind: 'question',
-      answer: async () => {},
-      questions: [question],
-    },
+    pendingInteraction,
   }]]))
 
-  const useSessions = (selector) => selector({ byId: sessions })
+  const useSessions = (selector) => selector({ byId: rows })
   const usePanelInfo = (selector) => selector({ activePanelId: null })
+  const element = () => React.createElement(component, {
+    ...props, t, useSessions, usePanelInfo,
+  })
   let tree
   act(() => {
-    tree = TestRenderer.create(React.createElement(component, {
-      ...props, t, useSessions, usePanelInfo,
-    }))
+    tree = TestRenderer.create(element())
   })
-  return { tree, harness }
+  return {
+    tree,
+    harness,
+    pendingInteraction,
+    composer,
+    /** Switch the Session list so s1 is the main view's on-screen Session. */
+    showMainView() {
+      rows.s1.retainedBy = { mainView: 1 }
+      act(() => { tree.update(element()) })
+    },
+  }
 }
 
 const optionNodes = (tree, label) => tree.root.findAll((node) => (
@@ -232,6 +250,53 @@ test('a free-text question starts with the field active', async () => {
   const { tree, harness } = await mountQuestion({ id: 'q3', question: 'Anything else?' })
 
   assert.equal(textareaOf(tree).props['data-active'], 'true')
+  harness.teardown()
+})
+
+/**
+ * Regression: the card used to keep its answer in component state and the
+ * stack hid the current Session's card. Clicking the card title (opening the
+ * Session in the main view) unmounted it and erased the typed answer and
+ * selected options; the shipped composer then opened with a blank draft.
+ */
+test('a question draft moves from the popup into the main-view composer', async () => {
+  const { tree, harness, pendingInteraction, composer, showMainView } = await mountQuestion({
+    id: 'q4',
+    question: 'Pick and describe',
+    multiSelect: true,
+    options: [{ label: 'a' }, { label: 'b' }],
+  })
+
+  assert.equal(
+    composer.options.select({ sessionId: 's1', pendingInteraction }),
+    null,
+    'an empty draft leaves the shipped composer in charge',
+  )
+
+  act(() => optionNodes(tree, 'a')[0].props.onClick())
+  act(() => textareaOf(tree).props.onFocus())
+  act(() => textareaOf(tree).props.onChange({ target: { value: 'typed answer' } }))
+
+  showMainView()
+
+  assert.equal(tree.root.findAllByType('textarea').length, 0, 'the popup card hides')
+  assert.equal(
+    composer.options.select({ sessionId: 's1', pendingInteraction }),
+    pendingInteraction,
+    'the composer entry takes over once a draft exists',
+  )
+
+  let composerTree
+  act(() => {
+    composerTree = TestRenderer.create(React.createElement(composer.component, {
+      matched: pendingInteraction,
+      ...composer.options.inject('s1'),
+      t,
+    }))
+  })
+  assert.equal(textareaOf(composerTree).props.value, 'typed answer')
+  assert.equal(selected(composerTree, 'a'), 'true')
+
   harness.teardown()
 })
 

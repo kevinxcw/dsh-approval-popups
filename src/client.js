@@ -138,6 +138,7 @@ window.__ModuleLoader__.load({
       // shrinks to the stack's max-height and clips its own submit row.
       'border-radius:12px;flex:none;box-shadow:var(--dsw-elevation-prominent,0 12px 30px rgba(0,0,0,.16));',
       'overflow:hidden;animation:att-in .16s ease-out}',
+      '.att-composer{width:100%;max-width:100%}',
       '@supports (color:light-dark(#000,#fff)){',
       '.att-card{background:light-dark(var(--dsw-alias-bg-overlay),var(--dsw-alias-bg-layer-1))}}',
       '.att-card[data-tone="warn"]{border-color:var(--dsw-alias-state-warn-primary)}',
@@ -274,6 +275,32 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Key of one pending request's in-progress answer. */
+    function draftKeyOf(sessionId, key) {
+      return `${sessionId}::${key}`
+    }
+
+    /** Starting draft for every question, matching the shipped composer's options/custom split. */
+    function initialQuestionDrafts(questions) {
+      return questions.map((question) => ({
+        selected: [],
+        custom: '',
+        skipped: false,
+        mode: Array.isArray(question.options) && question.options.length > 0 ? 'option' : 'custom',
+      }))
+    }
+
+    /**
+     * Whether an in-progress answer contains something worth keeping: a chosen
+     * option, typed text, or an explicit skip. An all-empty draft is the same as
+     * no draft, so the shipped composer keeps handling that request.
+     */
+    function hasQuestionDraft(drafts) {
+      return Array.isArray(drafts) && drafts.some((draft) => (
+        draft.selected.length > 0 || draft.custom.trim() !== '' || draft.skipped
+      ))
+    }
+
     /**
      * Attention tone. No audio asset ships with the plugin. Browsers gate audio
      * behind a user gesture, so the context is created on the first interaction
@@ -393,7 +420,11 @@ window.__ModuleLoader__.load({
     function createAttentionStore(ctx, notify) {
       let pendingItems = []
       let completions = []
-      let snapshot = { pending: [], completions }
+      // In-progress answers live here rather than in a card component, so
+      // opening the Session in the main view does not unmount the only copy of
+      // text and selections the user already entered.
+      let drafts = new Map()
+      let snapshot = { pending: [], completions, drafts }
       const listeners = new Set()
       const lastRunning = new Map()
       const timers = new Map()
@@ -420,7 +451,7 @@ window.__ModuleLoader__.load({
       }
 
       const emit = () => {
-        snapshot = { pending: pendingItems, completions }
+        snapshot = { pending: pendingItems, completions, drafts }
         for (const listener of [...listeners]) listener()
       }
 
@@ -519,6 +550,12 @@ window.__ModuleLoader__.load({
         }
         const known = new Set(pendingItems.map((item) => item.key))
         const fresh = incoming.filter((item) => !known.has(item.key))
+        for (const item of fresh) {
+          const draftKey = draftKeyOf(item.sessionId, item.key)
+          if (!drafts.has(draftKey) && Array.isArray(item.pending.questions)) {
+            drafts = new Map(drafts).set(draftKey, initialQuestionDrafts(item.pending.questions))
+          }
+        }
         if (armed && fresh.length > 0 && !suppressNotify) notify('pending')
         const byKey = new Map(incoming.map((item) => [item.key, item]))
         const kept = pendingItems
@@ -529,6 +566,25 @@ window.__ModuleLoader__.load({
           && pendingItems.every((item, index) => item.key === next[index].key && item.pending === next[index].pending)
         if (same) return false
         pendingItems = next
+        return true
+      }
+
+      /** Drop drafts whose request is gone; hidden-but-live requests (mode off) keep theirs. */
+      const pruneDrafts = (map) => {
+        if (drafts.size === 0) return false
+        const live = new Set()
+        for (const [id, state] of map) {
+          const pending = state.pendingInteraction
+          if (pending !== undefined) live.add(draftKeyOf(id, String(pending.key ?? id)))
+        }
+        let changed = false
+        const next = new Map()
+        for (const [key, value] of drafts) {
+          if (live.has(key)) next.set(key, value)
+          else changed = true
+        }
+        if (!changed) return false
+        drafts = next
         return true
       }
 
@@ -563,7 +619,8 @@ window.__ModuleLoader__.load({
         const pendingChanged = syncPending(map)
         const runningChanged = syncRunning(map)
         const openChanged = pruneOpen()
-        if (pendingChanged || runningChanged || openChanged) emit()
+        const draftChanged = pruneDrafts(map)
+        if (pendingChanged || runningChanged || openChanged || draftChanged) emit()
         armed = true
       }
 
@@ -617,6 +674,13 @@ window.__ModuleLoader__.load({
         dismissAll() {
           if (completions.length === 0) return
           completions = []
+          emit()
+        },
+        /** Store one question batch's in-progress answer and repaint the stack. */
+        setQuestionDraft(sessionId, key, next) {
+          const draftKey = draftKeyOf(sessionId, key)
+          if (drafts.get(draftKey) === next) return
+          drafts = new Map(drafts).set(draftKey, next)
           emit()
         },
       }
@@ -778,48 +842,49 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** One generic question batch: options, custom text, per-question skip. */
-    function QuestionCard({ item, questions, t, titleOf, openSession }) {
+    /**
+     * The question batch itself: options, custom text, per-question skip. The
+     * popup and the composer takeover share this form so both edit the same
+     * store-owned draft.
+     */
+    function QuestionForm({ item, questions, draft, setDraft, t }) {
       const pending = item.pending
-      const [drafts, setDrafts] = React.useState(() => questions.map((question) => ({
-        selected: [],
-        custom: '',
-        skipped: false,
-        // Single-select: options and the custom field are mutually exclusive on
-        // submit, so one of them owns the visual selected state. Multi-select
-        // submits both, so the field keeps its own highlight beside them.
-        mode: Array.isArray(question.options) && question.options.length > 0 ? 'option' : 'custom',
-      })))
+      // The draft is owned by the attention store, not by this mounted card:
+      // opening the Session unmounts the popup before the composer takeover
+      // mounts, and the incomplete answer must still be there.
+      const drafts = Array.isArray(draft) && draft.length === questions.length
+        ? draft
+        : initialQuestionDrafts(questions)
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState(null)
 
       const update = (index, patch) => {
-        setDrafts((current) => current.map((draft, position) => (
-          position === index ? { ...draft, ...patch } : draft
+        setDraft(drafts.map((current, position) => (
+          position === index ? { ...current, ...patch } : current
         )))
       }
 
       const toggle = (index, label, multi) => {
-        setDrafts((current) => current.map((draft, position) => {
-          if (position !== index) return draft
+        setDraft(drafts.map((current, position) => {
+          if (position !== index) return current
           const selected = multi === true
-            ? (draft.selected.includes(label)
-              ? draft.selected.filter((value) => value !== label)
-              : [...draft.selected, label])
+            ? (current.selected.includes(label)
+              ? current.selected.filter((value) => value !== label)
+              : [...current.selected, label])
             : [label]
           return {
-            ...draft,
+            ...current,
             selected,
             skipped: false,
-            mode: multi === true ? draft.mode : 'option',
+            mode: multi === true ? current.mode : 'option',
           }
         }))
       }
 
       /** Focusing the field takes the selection (single-select) without clearing text. */
       const activate = (index) => {
-        setDrafts((current) => current.map((draft, position) => (
-          position === index && draft.mode !== 'custom' ? { ...draft, mode: 'custom' } : draft
+        setDraft(drafts.map((current, position) => (
+          position === index && current.mode !== 'custom' ? { ...current, mode: 'custom' } : current
         )))
       }
 
@@ -870,13 +935,8 @@ window.__ModuleLoader__.load({
       }
 
       return h(
-        CardShell,
-        {
-          tone: 'warn',
-          kind: t('kind.question'),
-          title: titleOf(item.sessionId),
-          onOpen: () => openSession(item.sessionId),
-        },
+        React.Fragment,
+        null,
         h(
           'div',
           { className: 'att-rows' },
@@ -956,6 +1016,48 @@ window.__ModuleLoader__.load({
             },
             t('question.submit'),
           ),
+        ),
+      )
+    }
+
+    /** The popup-card presentation of a question batch. */
+    function QuestionCard(props) {
+      const { item, t, titleOf, openSession } = props
+      return h(
+        CardShell,
+        {
+          tone: 'warn',
+          kind: t('kind.question'),
+          title: titleOf(item.sessionId),
+          onOpen: () => openSession(item.sessionId),
+        },
+        h(QuestionForm, props),
+      )
+    }
+
+    /**
+     * Composer takeover for a question whose draft started in the popup: the
+     * main view shows the same store-owned draft while the popup card hides.
+     */
+    function ComposerQuestion({ matched, sessionId, store, t }) {
+      const snapshot = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+      return h(
+        'section',
+        { className: 'att-card att-composer', 'data-tone': 'warn' },
+        h(
+          'div',
+          { className: 'att-body' },
+          h(QuestionForm, {
+            item: { sessionId, key: String(matched.key ?? sessionId), pending: matched },
+            questions: Array.isArray(matched.questions) ? matched.questions : [],
+            draft: snapshot.drafts.get(draftKeyOf(sessionId, String(matched.key ?? sessionId))),
+            setDraft: (next) => store.setQuestionDraft(
+              sessionId,
+              String(matched.key ?? sessionId),
+              next,
+            ),
+            t,
+          }),
         ),
       )
     }
@@ -1163,14 +1265,19 @@ window.__ModuleLoader__.load({
         panelActive === true || item.sessionId !== currentId
       ))
 
-      const cards = visible.map((item) => h(PendingCard, {
-        key: `${item.sessionId}::${item.key}`,
-        item,
-        t,
-        titleOf: title,
-        openSession,
-        resolveText,
-      }))
+      const cards = visible.map((item) => {
+        const draftKey = draftKeyOf(item.sessionId, item.key)
+        return h(PendingCard, {
+          key: draftKey,
+          item,
+          draft: snapshot.drafts.get(draftKey),
+          setDraft: (next) => store.setQuestionDraft(item.sessionId, item.key, next),
+          t,
+          titleOf: title,
+          openSession,
+          resolveText,
+        })
+      })
 
       if (snapshot.completions.length > 0) {
         cards.push(h(CompletionCard, {
@@ -1224,6 +1331,27 @@ window.__ModuleLoader__.load({
       guard('audio unlock', () => ctx.effect(() => chime.listen(), 'dsh-approval-popups: audio unlock'))
       const store = createAttentionStore(ctx, (kind) => chime.play(kind))
       guard('store', () => ctx.effect(() => () => store.dispose(), 'dsh-approval-popups: store'))
+
+      // A question draft that started in the popup follows the user into the
+      // main view. Elect this entry only when such a draft exists; the shipped
+      // question composer keeps every other request (including empty drafts and
+      // plan reviews) exactly as it is.
+      guard('composer draft', () => ctx.slots.inject('conversation.composer', () => ctx.slots.register({
+        name: 'conversation.composer',
+        priority: -5,
+        locale: NS,
+        select: ({ sessionId, pendingInteraction }) => {
+          if (sessionId === undefined || pendingInteraction === undefined) return null
+          if (pendingInteraction.kind !== 'question') return null
+          const questions = Array.isArray(pendingInteraction.questions) ? pendingInteraction.questions : []
+          if (questions.length === 0 || planReviewOf(questions) !== undefined) return null
+          const key = String(pendingInteraction.key ?? sessionId)
+          return hasQuestionDraft(store.getSnapshot().drafts.get(draftKeyOf(sessionId, key)))
+            ? pendingInteraction
+            : null
+        },
+        inject: (sessionId) => ({ sessionId, store }),
+      }, ComposerQuestion)))
 
       // The configuration lives on the Host entry and reaches the browser
       // through the shared `configForms` service. It is optional here: without

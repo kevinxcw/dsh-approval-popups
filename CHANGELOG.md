@@ -7,6 +7,18 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+### Fixed
+
+- **An unfinished question answer survives opening its Session.** The question
+  card kept its text, selections and skips in component state, while the stack
+  hides the current Session's card. Clicking the card title to open that Session
+  in the main view therefore unmounted the only copy and the shipped composer
+  reopened with a blank draft. Drafts now live in the attention store, keyed by
+  Session and request, and a high-priority `conversation.composer` entry takes
+  over the main view with the same draft exactly when such a draft exists. The
+  popup card still disappears when its Session opens, the question keeps its
+  text and selections, and the draft is dropped once the request settles.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
