@@ -7,6 +7,25 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'attention'
 
+    /** Profile entry id; also the Settings namespace that serves its configuration. */
+    const ENTRY_ID = 'dsh-approval-popups'
+
+    /** Session modes the configuration can enable or disable. */
+    const MODE_KEYS = ['session', 'subagent', 'side']
+
+    /** Defaults match the behavior before the switches existed: side conversations notified, subagents did not. */
+    const DEFAULT_MODES = { session: true, subagent: false, side: true }
+
+    /** Coerce one stored configuration section into complete, boolean mode switches. */
+    function normalizeModes(value) {
+      const source = value !== null && typeof value === 'object' ? value : {}
+      const next = {}
+      for (const key of MODE_KEYS) {
+        next[key] = typeof source[key] === 'boolean' ? source[key] : DEFAULT_MODES[key]
+      }
+      return next
+    }
+
     /** Fixed slot id: a fresh id beside the shipped overlay entries. */
     const STACK_ID = 'dsh-approval-popups.stack'
 
@@ -41,6 +60,22 @@ window.__ModuleLoader__.load({
       'unnamed': '未命名会话',
       'error': '提交失败：{message}',
       'error.unsupported': '当前版本不支持在此处提交，请打开会话处理',
+      'config.nav': '审批弹窗',
+      'config.title': '提醒范围',
+      'config.intro': '选择哪些会话的审批、提问和结束需要在右下角提醒。',
+      'config.modes': '会话模式',
+      'config.mode.session': '普通会话',
+      'config.mode.session.hint': '你自己发起并打开的会话',
+      'config.mode.subagent': '子代理',
+      'config.mode.subagent.hint': '代理委派出来的子会话',
+      'config.mode.side': '旁支会话',
+      'config.mode.side.hint': '从现有会话派生的旁支对话',
+      'config.save': '保存',
+      'config.saving': '正在保存…',
+      'config.saveFailed': '保存失败，请重试',
+      'config.loading': '正在读取配置…',
+      'config.unavailable': '当前部署没有提供此插件的配置',
+      'config.readOnly': '此配置当前为只读',
     }
 
     const en = {
@@ -65,6 +100,22 @@ window.__ModuleLoader__.load({
       'unnamed': 'Untitled session',
       'error': 'Could not submit: {message}',
       'error.unsupported': 'This version cannot submit from here; open the session',
+      'config.nav': 'Approval popups',
+      'config.title': 'Notification scope',
+      'config.intro': 'Choose which sessions can show approval, question and completion reminders in the bottom-right corner.',
+      'config.modes': 'Session modes',
+      'config.mode.session': 'Regular sessions',
+      'config.mode.session.hint': 'Sessions you start and open yourself',
+      'config.mode.subagent': 'Subagents',
+      'config.mode.subagent.hint': 'Child sessions spawned by a delegated agent',
+      'config.mode.side': 'Side conversations',
+      'config.mode.side.hint': 'Conversations branched from an existing session',
+      'config.save': 'Save',
+      'config.saving': 'Saving…',
+      'config.saveFailed': 'Could not save. Try again.',
+      'config.loading': 'Loading configuration…',
+      'config.unavailable': 'This deployment does not serve this plugin’s configuration.',
+      'config.readOnly': 'This configuration is read-only.',
     }
 
     const CSS = [
@@ -160,6 +211,22 @@ window.__ModuleLoader__.load({
       '.att-skip{align-self:flex-start;padding:0;border:0;background:transparent;font:inherit;font-size:11px;',
       'color:var(--dsw-alias-label-tertiary);cursor:pointer;text-decoration:underline}',
       '.att-skip:hover{color:var(--dsw-alias-label-primary)}',
+      '.att-cfg{display:flex;flex-direction:column;gap:14px;max-width:640px}',
+      '.att-cfg-title{margin:0;font-size:16px;line-height:24px;font-weight:600}',
+      '.att-cfg-intro{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}',
+      '.att-cfg-modes{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l2);',
+      'border-radius:12px;background:var(--dsw-alias-bg-layer-1);overflow:hidden}',
+      '.att-cfg-row{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;',
+      'border-top:1px solid var(--dsw-alias-border-l1);cursor:pointer}',
+      '.att-cfg-row:first-child{border-top:0}',
+      '.att-cfg-row[data-disabled="true"]{cursor:default;opacity:.6}',
+      '.att-cfg-check{flex:none;width:16px;height:16px;margin:2px 0 0;accent-color:var(--dsw-alias-brand-primary);',
+      'cursor:inherit}',
+      '.att-cfg-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}',
+      '.att-cfg-label{font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.att-cfg-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
+      '.att-cfg-actions{display:flex;align-items:center;gap:10px}',
+      '.att-cfg-check:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
       '@keyframes att-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}',
       '@media (prefers-reduced-motion:reduce){.att-card{animation:none}}',
       '.att-btn:focus-visible,.att-opt:focus-visible,.att-row:focus-visible,.att-title:focus-visible{',
@@ -337,6 +404,10 @@ window.__ModuleLoader__.load({
       // the name in the reading fiber's own `inject`, so the store cannot look
       // it up on this context. The provider hands the source in instead.
       let statusSource
+      // Session modes whose cards and chimes are allowed, read from the live
+      // settings form. Subagents start off because delegation is noisy.
+      let modes = { ...DEFAULT_MODES }
+      let suppressNotify = false
 
       const statusOf = () => {
         if (statusSource === undefined) return undefined
@@ -359,10 +430,15 @@ window.__ModuleLoader__.load({
         return snapshotValue === undefined ? undefined : snapshotValue.byId[id]
       }
 
-      const isSubagent = (id) => {
+      const modeOf = (id) => {
         const row = rowOf(id)
-        return row !== undefined && (row.origin === 'subagent' || row.subagent != null)
+        if (row === undefined) return 'session'
+        if (row.origin === 'subagent' || row.subagent != null) return 'subagent'
+        if (row.origin === 'side') return 'side'
+        return 'session'
       }
+
+      const allowed = (id) => modes[modeOf(id)] !== false
 
       const currentSessionId = () => {
         const list = ctx.sessions === undefined ? undefined : ctx.sessions.list
@@ -410,14 +486,14 @@ window.__ModuleLoader__.load({
           if (disposed) return
           const state = statusOf()?.get(id)
           if (state !== undefined && (state.running === true || state.pendingInteraction !== undefined)) return
-          if (isSubagent(id)) return
+          if (!allowed(id)) return
           // An opened Session already shows the result, so it never gets a card,
           // even while the window is in the background: stacking a card over a
           // transcript the user has open is what this plugin is meant to avoid.
           // The finish still rings, because the Session you are watching is the
           // one whose ending is easiest to miss.
           if (id === currentSessionId()) {
-            notify('done')
+            if (!suppressNotify) notify('done')
             return
           }
           completions = [
@@ -425,7 +501,7 @@ window.__ModuleLoader__.load({
             ...completions.filter((entry) => entry.sessionId !== id),
           ].slice(0, COMPLETION_LIMIT)
           emit()
-          notify('done')
+          if (!suppressNotify) notify('done')
         }, SETTLE_MS))
       }
 
@@ -433,7 +509,7 @@ window.__ModuleLoader__.load({
         const incoming = []
         for (const [id, state] of map) {
           const pending = state.pendingInteraction
-          if (pending === undefined || isSubagent(id)) continue
+          if (pending === undefined || !allowed(id)) continue
           incoming.push({
             sessionId: id,
             key: String(pending.key ?? id),
@@ -443,7 +519,7 @@ window.__ModuleLoader__.load({
         }
         const known = new Set(pendingItems.map((item) => item.key))
         const fresh = incoming.filter((item) => !known.has(item.key))
-        if (armed && fresh.length > 0) notify('pending')
+        if (armed && fresh.length > 0 && !suppressNotify) notify('pending')
         const byKey = new Map(incoming.map((item) => [item.key, item]))
         const kept = pendingItems
           .filter((item) => byKey.has(item.key))
@@ -474,7 +550,7 @@ window.__ModuleLoader__.load({
           }
           if (!was) continue
           if (state.pendingInteraction !== undefined) continue
-          if (isSubagent(id)) continue
+          if (!allowed(id)) continue
           schedule(id)
         }
         return changed
@@ -500,6 +576,28 @@ window.__ModuleLoader__.load({
           return snapshot
         },
         refresh,
+        setModes(next) {
+          const merged = normalizeModes(next)
+          if (MODE_KEYS.every((key) => merged[key] === modes[key])) return
+          modes = merged
+          for (const id of [...timers.keys()]) {
+            if (!allowed(id)) cancel(id)
+          }
+          const kept = completions.filter((entry) => allowed(entry.sessionId))
+          if (kept.length !== completions.length) {
+            completions = kept
+            emit()
+          }
+          // A mode turned on while requests are already pending adds those
+          // cards, but re-reading old requests must not ring as if they just
+          // arrived.
+          suppressNotify = true
+          try {
+            refresh()
+          } finally {
+            suppressNotify = false
+          }
+        },
         attachStatus(source) {
           statusSource = source
         },
@@ -927,6 +1025,118 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Configuration page for the plugin's own Settings section. The switches
+     * stage their edits and write them in one revision-fenced save; the Host
+     * schema declares the fields volatile, so a saved choice reaches the card
+     * stack without reloading the plugin or the page.
+     */
+    function ConfigSection({ t, form }) {
+      // ConfigForm methods live on a class prototype; hand React closures so
+      // it never calls `subscribe`/`getSnapshot` without their receiver.
+      const subscribe = (listener) => form.subscribe(listener)
+      const getSnapshot = () => form.getSnapshot()
+      const snapshot = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+      const [draft, setDraft] = React.useState(null)
+      const [saving, setSaving] = React.useState(false)
+      const [failed, setFailed] = React.useState(false)
+      const stored = normalizeModes(snapshot.value === undefined ? undefined : snapshot.value.modes)
+      const modes = draft === null ? stored : draft
+      const writable = snapshot.status === 'ready' && snapshot.writable === true && snapshot.revision !== undefined
+      const dirty = draft !== null && MODE_KEYS.some((key) => draft[key] !== stored[key])
+
+      const toggle = (key) => {
+        if (!writable || saving) return
+        setFailed(false)
+        setDraft({ ...modes, [key]: !modes[key] })
+      }
+
+      const save = () => {
+        if (!writable || saving || !dirty) return
+        const ops = MODE_KEYS
+          .filter((key) => draft[key] !== stored[key])
+          .map((key) => ({ op: 'set', path: ['modes', key], value: draft[key] }))
+        setSaving(true)
+        setFailed(false)
+        form.mutate(ops, snapshot.revision).then((ok) => {
+          setSaving(false)
+          if (ok) setDraft(null)
+          else setFailed(true)
+        }, () => {
+          setSaving(false)
+          setFailed(true)
+        })
+      }
+
+      if (snapshot.status === 'loading' || snapshot.status === 'unavailable') {
+        return h(
+          'div',
+          { className: 'att-cfg' },
+          h('h2', { className: 'att-cfg-title' }, t('config.title')),
+          h(
+            'p',
+            { className: 'att-cfg-intro', role: 'status' },
+            t(snapshot.status === 'loading' ? 'config.loading' : 'config.unavailable'),
+          ),
+        )
+      }
+
+      return h(
+        'div',
+        { className: 'att-cfg' },
+        h('h2', { className: 'att-cfg-title' }, t('config.title')),
+        h('p', { className: 'att-cfg-intro' }, t('config.intro')),
+        snapshot.writable !== true
+          ? h('p', { className: 'att-cfg-intro', role: 'status' }, t('config.readOnly'))
+          : null,
+        h(
+          'div',
+          { className: 'att-cfg-modes', role: 'group', 'aria-label': t('config.modes') },
+          MODE_KEYS.map((key) => h(
+            'label',
+            {
+              key,
+              className: 'att-cfg-row',
+              'data-disabled': writable ? 'false' : 'true',
+            },
+            h('input', {
+              type: 'checkbox',
+              className: 'att-cfg-check',
+              checked: modes[key] === true,
+              disabled: !writable || saving,
+              'aria-label': t(`config.mode.${key}`),
+              'aria-describedby': `att-cfg-hint-${key}`,
+              onChange: () => toggle(key),
+            }),
+            h(
+              'span',
+              { className: 'att-cfg-text' },
+              h('span', { className: 'att-cfg-label' }, t(`config.mode.${key}`)),
+              h('span', { className: 'att-cfg-hint', id: `att-cfg-hint-${key}` }, t(`config.mode.${key}.hint`)),
+            ),
+          )),
+        ),
+        h(
+          'div',
+          { className: 'att-cfg-actions' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'att-btn',
+              'data-variant': 'primary',
+              disabled: !writable || !dirty || saving,
+              onClick: save,
+            },
+            saving ? t('config.saving') : t('config.save'),
+          ),
+          failed
+            ? h('p', { className: 'att-error', role: 'status' }, t('config.saveFailed'))
+            : null,
+        ),
+      )
+    }
+
+    /**
      * Frame-wide stack. Pending cards for the Session already on screen are
      * hidden because the shipped composer takeover shows the same request.
      */
@@ -1014,6 +1224,33 @@ window.__ModuleLoader__.load({
       guard('audio unlock', () => ctx.effect(() => chime.listen(), 'dsh-approval-popups: audio unlock'))
       const store = createAttentionStore(ctx, (kind) => chime.play(kind))
       guard('store', () => ctx.effect(() => () => store.dispose(), 'dsh-approval-popups: store'))
+
+      // The configuration lives on the Host entry and reaches the browser
+      // through the shared `configForms` service. It is optional here: without
+      // it the plugin keeps the schema defaults and still shows cards.
+      guard('configuration', () => ctx.inject(['configForms'], (scoped) => {
+        const form = scoped.configForms.get(ENTRY_ID)
+        const applyModes = () => {
+          const value = form.getSnapshot().value
+          if (value !== undefined) store.setModes(value.modes)
+        }
+        applyModes()
+        scoped.effect(() => {
+          const offForm = form.subscribe(applyModes)
+          const offPage = ctx.slots.inject('settings.section', () => ctx.slots.register({
+            name: 'settings.section',
+            id: ENTRY_ID,
+            order: 70,
+            locale: NS,
+            label: () => ctx.locale.bind(NS)('config.nav'),
+            inject: () => ({ form }),
+          }, ConfigSection))
+          return () => {
+            offForm()
+            offPage()
+          }
+        }, 'dsh-approval-popups: settings page')
+      }))
 
       // `uiSession.sessionStatus` is a sub-service that
       // `uiSession.sessionStatus` is a dotted Cordis service provided by

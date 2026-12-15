@@ -76,6 +76,16 @@ function createHarness({ throwOn } = {}) {
       return () => listeners.delete(listener)
     },
   }
+  const configForm = {
+    getSnapshot: () => ({
+      status: 'ready',
+      value: { modes: { session: true, subagent: false, side: true } },
+      writable: true,
+      revision: 1,
+    }),
+    subscribe: () => () => {},
+    mutate: async () => true,
+  }
 
   const outerUiSession = {}
   Object.defineProperty(outerUiSession, 'sessionStatus', {
@@ -91,7 +101,11 @@ function createHarness({ throwOn } = {}) {
       effects.push(dispose)
       return () => dispose?.()
     },
-    inject(_deps, callback) {
+    inject(deps, callback) {
+      if (deps.includes('configForms')) {
+        callback({ ...ctx, configForms: { get: () => configForm } })
+        return () => {}
+      }
       deferred.push(() => callback({ ...ctx, uiSession: { sessionStatus: source } }))
       return () => {}
     },
@@ -101,7 +115,8 @@ function createHarness({ throwOn } = {}) {
     uiWorkspace: { openSession() {} },
     slots: {
       inject(_name, callback) {
-        callback()
+        const dispose = callback()
+        return () => dispose?.()
       },
       register(options, component) {
         registered = { options, component }

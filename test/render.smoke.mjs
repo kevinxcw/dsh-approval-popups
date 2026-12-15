@@ -80,9 +80,22 @@ function createHarness({ sessions, initialStatus }) {
       },
     },
     uiWorkspace: { openSession() {} },
+    configForms: {
+      get: () => ({
+        getSnapshot: () => ({
+          status: 'ready',
+          value: { modes: { session: true, subagent: false, side: true } },
+          writable: true,
+          revision: 1,
+        }),
+        subscribe: () => () => {},
+        mutate: async () => true,
+      }),
+    },
     slots: {
       inject(_name, callback) {
-        callback()
+        const dispose = callback()
+        return () => dispose?.()
       },
       register(_options, component) {
         registered = { options: _options, component }

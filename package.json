@@ -1,6 +1,6 @@
 {
   "name": "dsh-approval-popups",
-  "version": "0.1.8",
+  "version": "0.2.0",
   "description": "Cross-session approval, question and completion popups for DeepSeek Harness: a card stack in the bottom-right corner so you can answer background Sessions without switching conversations.",
   "license": "MIT",
   "type": "module",
@@ -56,7 +56,9 @@
         "@deepseek-ai/dsh-client-ui-session",
         "@deepseek-ai/dsh-client-ui-workspace",
         "@deepseek-ai/dsh-client-ui-renderer",
-        "@deepseek-ai/dsh-client-locale"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
   },
@@ -68,10 +70,12 @@
     "prepare": "tsc -p tsconfig.json && node scripts/copy-client.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "4.2.0"
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/schemastery": "3.20.0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/schemastery": "3.20.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-test-renderer": "18.3.1",

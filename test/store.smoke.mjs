@@ -98,6 +98,22 @@ function createHarness({ sessions, initialStatus }) {
   const effects = []
   let registered
   let injected
+  let configPage
+  const configListeners = new Set()
+  let configValue = { modes: { session: true, subagent: false, side: true } }
+  const configForm = {
+    getSnapshot: () => ({
+      status: 'ready',
+      value: configValue,
+      writable: true,
+      revision: 1,
+    }),
+    subscribe(listener) {
+      configListeners.add(listener)
+      return () => configListeners.delete(listener)
+    },
+    mutate: async () => true,
+  }
 
   const ctx = {
     effect(fn) {
@@ -130,12 +146,15 @@ function createHarness({ sessions, initialStatus }) {
       },
     },
     uiWorkspace: { openSession() {} },
+    configForms: { get: () => configForm },
     slots: {
       inject(_name, callback) {
         injected = callback()
+        return () => injected?.()
       },
-      register(_options, component) {
-        registered = { options: _options, component }
+      register(options, component) {
+        if (options.name === 'settings.section') configPage = { options, component }
+        else registered = { options, component }
         return () => {}
       },
     },
@@ -162,9 +181,13 @@ function createHarness({ sessions, initialStatus }) {
       })
       module.apply(ctx)
       const props = registered.options.inject()
-      return { options: registered.options, store: props.store }
+      return { options: registered.options, store: props.store, configPage }
     },
     publish,
+    publishConfig(modes) {
+      configValue = { modes }
+      for (const listener of [...configListeners]) listener()
+    },
     openSession,
     teardown() {
       for (const dispose of effects) dispose?.()
@@ -226,6 +249,49 @@ test('subagent sessions never surface', async () => {
     completionUnread: false,
   }]]))
   assert.equal(store.getSnapshot().pending.length, 0)
+  harness.teardown()
+})
+
+test('mode switches choose which sessions raise a pending card', async () => {
+  const harness = createHarness({
+    sessions: {
+      s1: { id: 's1', title: 'main', retainedBy: { mainView: 0 } },
+      s2: { id: 's2', title: 'child', origin: 'subagent', retainedBy: { mainView: 0 } },
+      s3: { id: 's3', title: 'side', origin: 'side', retainedBy: { mainView: 0 } },
+    },
+    initialStatus: new Map([
+      ['s1', { running: false, completionUnread: false }],
+      ['s2', { running: false, completionUnread: false }],
+      ['s3', { running: false, completionUnread: false }],
+    ]),
+  })
+  const { store } = await harness.apply()
+  const pending = (key) => ({
+    running: false,
+    pendingInteraction: { ...approval, key },
+    completionUnread: false,
+  })
+  harness.publish(new Map([
+    ['s1', pending('approval:1')],
+    ['s2', pending('approval:2')],
+    ['s3', pending('approval:3')],
+  ]))
+  const shown = () => store.getSnapshot().pending.map((item) => item.sessionId).sort()
+
+  assert.deepEqual(shown(), ['s1', 's3'], 'defaults notify regular and side sessions, not subagents')
+  harness.publishConfig({ session: false, subagent: true, side: true })
+  assert.deepEqual(shown(), ['s2', 's3'], 'a switched mode is applied live')
+  harness.publishConfig({ session: false, subagent: false, side: false })
+  assert.deepEqual(shown(), [], 'turning every mode off withdraws pending cards')
+  harness.teardown()
+})
+
+test('the plugin registers its settings page', async () => {
+  const harness = createHarness({ sessions: sessionsOf(), initialStatus: new Map() })
+  const { configPage } = await harness.apply()
+  assert.equal(configPage?.options.name, 'settings.section')
+  assert.equal(configPage.options.id, 'dsh-approval-popups')
+  assert.equal(typeof configPage.component, 'function')
   harness.teardown()
 })
 

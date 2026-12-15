@@ -7,6 +7,30 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- **Choose which Session modes raise reminders.** The plugin now has a
+  Settings page (Settings → Approval popups, also reachable as **Configure** on
+  the Plugins page) with switches for regular sessions, subagents, and side
+  conversations. Defaults preserve `0.1.8` behavior: regular and side on,
+  subagents off. The switches save together, and the Host schema marks them
+  volatile so a saved choice reaches the card stack without reloading the
+  plugin or the page.
+- **The mode gate applies to cards and chimes.** Pending approvals, questions
+  and plan reviews, completion notices, and their chimes only appear for
+  enabled modes. Turning a mode off withdraws its cards immediately; turning
+  one on backfills interactions that are already pending without replaying the
+  chime.
+
+### Changed
+
+- **The Host half is no longer empty.** It declares the `Config` schema and
+  marks the plugin as owning its own Settings page when the `settings` service
+  is present. Built against DSH `0.3.0-rc.2`; `engines.dsh` stays
+  `^0.3.0-rc.1`.
+
 ## [0.1.8] - 2026-12-13
 
 ### Fixed

@@ -3,14 +3,14 @@
 Cross-session approval, question and completion popups for the DeepSeek Harness Web UI: answer a background Session's request from the bottom-right corner of the conversation you are already in.
 
 ![npm](https://img.shields.io/npm/v/dsh-approval-popups)
-![DSH 0.3.0-rc.1](https://img.shields.io/badge/DSH-0.3.0--rc.1-5B4BDB)
+![DSH 0.3.0-rc.2](https://img.shields.io/badge/DSH-0.3.0--rc.2-5B4BDB)
 ![License MIT](https://img.shields.io/badge/license-MIT-3DA639)
 
 English | [中文](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/README.zh.md)
 
-> **Status: 0.1.8 preview.** Built against DSH `0.3.0-rc.1`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
+> **Status: 0.2.0 preview.** Built against DSH `0.3.0-rc.2`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
 
-![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.8/docs/assets/preview-en-light.png)
+![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.0/docs/assets/preview-en-light.png)
 
 *Sample Sessions rendered with the real component; colors follow the active theme.*
 
@@ -39,7 +39,7 @@ Details that matter in daily use:
 - **Answers are real answers.** Cards call the same pending object the composer uses, so the Host waterfall settles exactly once and the original card disappears together with this one.
 - **Single-select questions** treat the custom field as the alternative answer: focusing it moves the selected look off the options (typed text is kept but inactive), and clicking an option takes it back. **Multi-select questions** submit the chosen options and the custom text together.
 - **Tall stacks scroll.** Cards never get taller than `72vh`; the stack itself scrolls, and the page underneath stays clickable outside the cards.
-- **Completion is the edge of `running`.** A Session that goes from running to idle is announced after a 1.6 s settle delay, skipping subagent Sessions and Sessions waiting for an interaction. A notice lives until you open its Session in the main view or dismiss it — opening the Session counts as reading it, even from the sidebar. The finish chime is not part of that rule: it rings for every finished Session, including the one already on screen and the one whose window is in the background.
+- **Completion is the edge of `running`.** A Session that goes from running to idle is announced after a 1.6 s settle delay, skipping Sessions waiting for an interaction and any Session mode you turned off in Settings (`subagent` is off by default). A notice lives until you open its Session in the main view or dismiss it — opening the Session counts as reading it, even from the sidebar. The finish chime is not part of that rule: it rings for every finished Session whose mode allows reminders, including the one already on screen and the one whose window is in the background.
 
 ## Quick start
 
@@ -57,10 +57,10 @@ The same install works from the CLI on a Web profile:
 dsh plugin --profile web add dsh-approval-popups
 ```
 
-Append `@0.1.8` to pin the registry version, or paste the release tarball URL instead — it is the same build:
+Append `@0.2.0` to pin the registry version, or paste the release tarball URL instead — it is the same build:
 
 ```text
-https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.1.8/dsh-approval-popups-0.1.8.tgz
+https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.2.0/dsh-approval-popups-0.2.0.tgz
 ```
 
 DSH installs from the [npm registry](https://www.npmjs.com/package/dsh-approval-popups) or from the tarball; then enable the bundle if DSH leaves it switched off. Both routes ship the built Client bundle, so DSH does not run build scripts.
@@ -84,7 +84,7 @@ dsh plugin --profile <profile> add link:/absolute/path/to/dsh-approval-popups
 
 ### 2. Reload the page
 
-This is a **Client-only** plugin: after the first install, refresh the page (⌘R / Ctrl+R). Host restart is not required. Later rebuilds are picked up by `dsh-client-hmr`.
+This plugin keeps its behavior in the Client half; the Host half only declares the Config schema and registers the settings page. After the first install, refresh the page (⌘R / Ctrl+R). Host restart is not required. Later Client rebuilds are picked up by `dsh-client-hmr`; Host changes need a DSH restart.
 
 Check that the bundle is active:
 
@@ -111,11 +111,19 @@ Session B: ask for a task that runs for about a minute, then switch back to Sess
 
 The same component in the dark theme — the card surface, primary button label, and hover states all come from theme tokens, so a third-party theme carries over too.
 
-<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.1.8/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
+<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.0/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
 
 ## Configuration
 
-There is nothing to configure in 0.1.8: the plugin exports no `Config` schema, and `cordis.patch.yml` needs no `config:`. These values are fixed by design:
+Open **Settings → Approval popups**, or **Plugins → Approval popups → Configure**, and choose which Session modes can raise a reminder. The three switches save together; because the Host schema declares them volatile, a saved choice applies without reloading the plugin or the page.
+
+| Setting | Default | What it controls |
+|---|---|---|
+| Regular sessions (`session`) | On | Ordinary Sessions you start and open, including rewind children: pending approvals, questions and plan reviews, completion cards, and chimes. |
+| Subagents (`subagent`) | Off | Child Sessions spawned by a delegation tool. Off by default so background delegation stays quiet. |
+| Side conversations (`side`) | On | Conversations branched from another Session. |
+
+The mode is read from the Session list row (`origin` / subagent identity). A Session with no loaded row falls back to regular; the switches are best-effort for rows outside the current Session list. These values remain fixed by design:
 
 | Constant | Value | Why |
 |---|---|---|
@@ -132,8 +140,8 @@ There is nothing to configure in 0.1.8: the plugin exports no `Config` schema, a
 | DSH | `^0.3.0-rc.1` (`engines.dsh`; the range accepts `0.3.x`, and a mismatch is refused instead of loading half-working) |
 | Node.js | `>=24.9.0` (inherited from the DSH runtime) |
 | Distribution | npm [`dsh-approval-popups`](https://www.npmjs.com/package/dsh-approval-popups) and the GitHub release tarball |
-| Half | Client-only; the Host `apply()` is intentionally empty |
-| Tested on | macOS 26.6.2 (arm64); the compatibility preflight passes for DSH Desktop + Web UI at `0.3.0-rc.1` |
+| Half | Client behavior plus a Host half that declares the `Config` schema and registers the Settings page when the `settings` service exists |
+| Tested on | macOS 26.6.2 (arm64); the compatibility preflight passes for DSH Desktop + Web UI at `0.3.0-rc.2` |
 | Interface language | English and 中文 |
 
 The Web Client uses `light-dark()` when the browser supports it and a plain layer token otherwise; both paths are covered by the palette test in `test/render.smoke.mjs`.
@@ -141,7 +149,7 @@ The Web Client uses `light-dark()` when the browser supports it and a plain laye
 ## Permissions and safety
 
 - **Reads:** the live `uiSession.sessionStatus` projection (running flag, pending interaction, completion flag), Session titles from the Client Session list, and the pending interaction objects of other Sessions.
-- **Writes:** nothing. No files, no `localStorage`, no cookies, no settings.
+- **Writes:** only its own configuration when you press **Save** on the settings page (through DSH's settings service, which persists the profile patch). No `localStorage`, no cookies, no other files.
 - **Executes:** no shell commands, no subprocesses, no network requests.
 - **Install-time network:** only while DSH installs or updates the plugin — it downloads the package from `registry.npmjs.org` (or the GitHub release URL you pasted). Once installed, the plugin makes no requests.
 - **Credentials:** none.
@@ -161,6 +169,7 @@ Unofficial plugin: not maintained by, or bundled with, DeepSeek Harness.
 - **One visible interaction per Session.** The shipped projection elects a single interaction per Session by domain precedence, so an approval and a question pending at once appear one after another.
 - **Multiple windows** each show their own stack; answering in one removes the card in the other on the next status publication.
 - **Audio needs one interaction.** Under the browser autoplay policy, the chime is muted until you click or type once after loading the page.
+- **Mode detection uses the Session list row.** Subagent and side classification comes from `sessions.list` (`origin` / subagent identity). A Session whose row is not loaded yet is treated as a regular Session.
 
 ## Troubleshooting
 
@@ -179,11 +188,11 @@ Unofficial plugin: not maintained by, or bundled with, DeepSeek Harness.
 pnpm install
 pnpm build       # tsc for the Host entry, then copies src/client.js to lib/client.js
 pnpm typecheck
-pnpm test        # pretest builds, then runs 18 node:test cases
+pnpm test        # pretest builds, then runs 29 node:test cases
 pnpm pack --dry-run
 ```
 
-`src/client.js` is plain JavaScript on purpose: the Module Loader evaluates the bundle directly, and TypeScript is only used for the empty Host entry. The tests load the built bundle with a stubbed React/DOM and drive the session-status source, covering pending collection, completion debounce, subagent filtering, the finish chime for a Session that is already on screen, notice suppression and withdrawal for an opened Session, the multi-question layout, and the theme palette.
+`src/client.js` is plain JavaScript on purpose: the Module Loader evaluates the bundle directly, and TypeScript is used for the Host entry that declares the volatile `Config` schema. The tests load the built bundle with a stubbed React/DOM and drive the session-status source, covering pending collection, completion debounce, mode filtering, the settings page's staged save, the finish chime for a Session that is already on screen, notice suppression and withdrawal for an opened Session, the multi-question layout, and the theme palette.
 
 `lib/` is not committed. Build before installing a local checkout with `link:`; after that, Client-only changes are picked up by HMR or a page refresh. `pnpm pack --dry-run` should list `lib/`, `cordis.patch.yml`, `locale/*.json`, `README.md`, `CHANGELOG.md`, `docs/README.zh.md`, `docs/CHANGELOG.zh.md`, `LICENSE`, and `icon.svg`.
 
@@ -197,7 +206,7 @@ Release history and the changes in each version are recorded in
 
 ## Related projects
 
-- [AnLifeX/dsh-attention](https://github.com/AnLifeX/dsh-attention) — covers the same need from the Host side, with interactive cards, a desktop pet, and Windows system notifications. `dsh-approval-popups` is a smaller, Client-only overlay; pick that one if you want OS-level alerts.
+- [AnLifeX/dsh-attention](https://github.com/AnLifeX/dsh-attention) — covers the same need from the Host side, with interactive cards, a desktop pet, and Windows system notifications. `dsh-approval-popups` is a smaller browser overlay; pick that one if you want OS-level alerts.
 
 ## License
 

@@ -46,6 +46,29 @@ function createHarness({ sessions, initialStatus }) {
   const effects = []
   let status = initialStatus
   let registered
+  let configPage
+  const mutateCalls = []
+  const configListeners = new Set()
+  let configValue = { modes: { session: true, subagent: false, side: true } }
+  let configSnapshot = { status: 'ready', value: configValue, writable: true, revision: 1 }
+  const configForm = {
+    getSnapshot: () => configSnapshot,
+    subscribe(listener) {
+      configListeners.add(listener)
+      return () => configListeners.delete(listener)
+    },
+    async mutate(ops, revision) {
+      mutateCalls.push({ ops, revision })
+      const next = { ...configValue, modes: { ...configValue.modes } }
+      for (const op of ops) {
+        if (op.op === 'set' && op.path[0] === 'modes') next.modes[op.path[1]] = op.value
+      }
+      configValue = next
+      configSnapshot = { ...configSnapshot, value: configValue }
+      for (const listener of [...configListeners]) listener()
+      return true
+    },
+  }
 
   const ctx = {
     effect(fn) {
@@ -70,12 +93,15 @@ function createHarness({ sessions, initialStatus }) {
       },
     },
     uiWorkspace: { openSession() {} },
+    configForms: { get: () => configForm },
     slots: {
       inject(_name, callback) {
-        callback()
+        const dispose = callback()
+        return () => dispose?.()
       },
       register(options, component) {
-        registered = { options, component }
+        if (options.name === 'settings.section') configPage = { options, component }
+        else registered = { options, component }
         return () => {}
       },
     },
@@ -89,7 +115,13 @@ function createHarness({ sessions, initialStatus }) {
         throw new Error(`unexpected require: ${name}`)
       })
       module.apply(ctx)
-      return { component: registered.component, props: registered.options.inject() }
+      return {
+        component: registered.component,
+        props: registered.options.inject(),
+        configPage,
+        configForm,
+        mutateCalls,
+      }
     },
     publish(next) {
       status = next
@@ -200,5 +232,39 @@ test('a free-text question starts with the field active', async () => {
   const { tree, harness } = await mountQuestion({ id: 'q3', question: 'Anything else?' })
 
   assert.equal(textareaOf(tree).props['data-active'], 'true')
+  harness.teardown()
+})
+
+test('the settings page stages mode switches and saves them in one write', async () => {
+  const harness = createHarness({ sessions, initialStatus: new Map() })
+  const { configPage, mutateCalls } = await harness.apply()
+  let tree
+  act(() => {
+    tree = TestRenderer.create(React.createElement(configPage.component, {
+      ...configPage.options.inject(),
+      t,
+    }))
+  })
+  const inputs = () => tree.root.findAllByType('input')
+  const saveButton = () => tree.root.findAllByType('button')
+    .find((node) => node.props.className === 'att-btn')
+
+  assert.deepEqual(inputs().map((node) => node.props.checked), [true, false, true])
+  assert.equal(saveButton().props.disabled, true, 'nothing is staged yet')
+
+  act(() => inputs()[1].props.onChange())
+  assert.equal(inputs()[1].props.checked, true)
+  assert.equal(saveButton().props.disabled, false)
+
+  await act(async () => { saveButton().props.onClick() })
+  assert.equal(mutateCalls.length, 1)
+  assert.deepEqual(mutateCalls[0].ops, [
+    { op: 'set', path: ['modes', 'subagent'], value: true },
+  ])
+  assert.equal(mutateCalls[0].revision, 1)
+  assert.deepEqual(inputs().map((node) => node.props.checked), [true, true, true])
+  assert.equal(saveButton().props.disabled, true, 'a saved draft is clean again')
+
+  tree.unmount()
   harness.teardown()
 })
