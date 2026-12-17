@@ -192,6 +192,10 @@ test('question card renders options, custom input, and submit', async () => {
 
   assert.match(html, /Which branch\?/)
   assert.match(html, /att-opt/)
+  assert.match(html, /att-opt-mark/)
+  assert.match(html, /data-multi="false"/)
+  assert.match(html, /aria-pressed="false"/)
+  assert.match(html, /att-glyph/)
   assert.match(html, /main/)
   assert.match(html, /the default/)
   assert.match(html, /att-input/)
@@ -280,7 +284,8 @@ test('multi-question card keeps its height and its submit row', async () => {
   const { component, props } = await harness.apply()
   const css = styleTags.map((tag) => tag.textContent).join('\n')
 
-  assert.match(css, /\.att-root\{[^}]*overflow-y:auto/)
+  assert.match(css, /\.att-scroll\{[^}]*overflow-y:auto/)
+  assert.match(css, /\.att-scroll\{[^}]*overflow-x:clip/)
   assert.match(css, /\.att-card\{[^}]*flex:none/)
 
   harness.publish(new Map([['s1', {
@@ -335,5 +340,24 @@ test('palette follows the active theme instead of light-only colors', async () =
   assert.match(css, /--dsw-alias-label-tertiary/)
   assert.equal(css.includes('color:#fff'), false, 'no hard-coded white label')
   assert.doesNotMatch(css, /#f6f7f8|#f0f1f3|#1b1c1f|#2f6fed|#8a8f98|#e3e5e8|#d4d7db|#fafafa/)
+  harness.teardown()
+})
+
+test('cards enter from the right, leave the same way, and turn motion off when asked', async () => {
+  const harness = createHarness({
+    sessions: sessionsOf(),
+    initialStatus: new Map([['s1', { running: false, completionUnread: false }]]),
+  })
+  await harness.apply()
+  const css = styleTags.map((tag) => tag.textContent).join('\n')
+
+  assert.ok(css.includes('@keyframes att-enter-right{0%{opacity:0;transform:translate3d(44px,0,0)'))
+  assert.ok(css.includes('100%{opacity:1;transform:translate3d(0,0,0) scale(1) rotate(0)}}'))
+  assert.ok(css.includes('.att-item[data-phase="enter"] .att-card{animation:att-enter-right .64s both;animation-delay:.06s}'))
+  assert.ok(css.includes('@keyframes att-leave-right{'))
+  assert.ok(css.includes('100%{opacity:0;transform:translate3d(56px,0,0) scale(.92)}}'))
+  assert.ok(css.includes('.att-item[data-phase="leaving"] .att-card{animation:att-leave-right .48s both}'))
+  assert.ok(css.includes('.att-item[data-phase="leaving"] .att-card{animation:none}'))
+  assert.ok(css.includes('.att-item[data-phase="leaving"]{display:none}'))
   harness.teardown()
 })

@@ -11,7 +11,7 @@ English | [中文](https://github.com/kevinxcw/dsh-approval-popups/blob/main/doc
 
 > **Status: 0.2.2 preview.** Built against DSH `0.3.0-rc.2`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
 
-![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.2/docs/assets/preview-en-light.png)
+![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/main/docs/assets/preview-en-light.png)
 
 *Sample Sessions rendered with the real component; colors follow the active theme.*
 
@@ -37,10 +37,11 @@ Not for you if you want operating-system notifications, a tray icon, or a deskto
 Details that matter in daily use:
 
 - **The Session on screen is not duplicated.** The shipped composer already shows its approval or question, so the stack hides that Session's pending card and leaves the decision there.
+- **Motion has direction and a spring.** New cards enter from the right with a small jelly overshoot. New cards are appended below the older ones, so the bottom-anchored stack makes existing cards spring upward to make room. Removing a card slides it off to the right first; the stack keeps its slot until the exit finishes. `prefers-reduced-motion` shows the same cards without movement.
 - **An unfinished answer follows you into the main view.** Typed text, selected options and skips live in the plugin's store instead of the mounted card. Opening the Session makes the popup card disappear while the main-view composer takes over with the same draft, so switching views never asks you to type it again.
 - **Answers are real answers.** Cards call the same pending object the composer uses, so the Host waterfall settles exactly once and the original card disappears together with this one.
 - **Single-select questions** treat the custom field as the alternative answer: focusing it moves the selected look off the options (typed text is kept but inactive), and clicking an option takes it back. **Multi-select questions** submit the chosen options and the custom text together.
-- **Tall stacks scroll.** Cards never get taller than `72vh`; the stack itself scrolls, and the page underneath stays clickable outside the cards.
+- **Tall stacks scroll.** Cards never get taller than `76vh`; the stack itself scrolls, and the page underneath stays clickable outside the cards.
 - **Completion is the edge of `running`.** A Session that goes from running to idle is announced after a 1.6 s settle delay, skipping Sessions waiting for an interaction and any Session mode you turned off in Settings (`subagent` is off by default). A notice lives until you open its Session in the main view or dismiss it — opening the Session counts as reading it, even from the sidebar. The finish chime is not part of that rule: it rings for every finished Session whose mode allows reminders, including the one already on screen and the one whose window is in the background.
 
 ## Quick start
@@ -113,7 +114,7 @@ Session B: ask for a task that runs for about a minute, then switch back to Sess
 
 The same component in the dark theme — the card surface, primary button label, and hover states all come from theme tokens, so a third-party theme carries over too.
 
-<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.2/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
+<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/main/docs/assets/preview-en-dark.png" alt="The same approval, question and completion cards in the DSH dark theme" width="720">
 
 ## Configuration
 
@@ -191,11 +192,11 @@ Unofficial plugin: not maintained by, or bundled with, DeepSeek Harness.
 pnpm install
 pnpm build       # tsc for the Host entry, then copies src/client.js to lib/client.js
 pnpm typecheck
-pnpm test        # pretest builds, then runs 30 node:test cases
+pnpm test        # pretest builds, then runs 33 node:test cases
 pnpm pack --dry-run
 ```
 
-`src/client.js` is plain JavaScript on purpose: the Module Loader evaluates the bundle directly, and TypeScript is used for the Host entry that declares the volatile `Config` schema. The tests load the built bundle with a stubbed React/DOM and drive the session-status source, covering pending collection, completion debounce, mode filtering, the settings page's staged save, the finish chime for a Session that is already on screen, notice suppression and withdrawal for an opened Session, the multi-question layout, and the theme palette.
+`src/client.js` is plain JavaScript on purpose: the Module Loader evaluates the bundle directly, and TypeScript is used for the Host entry that declares the volatile `Config` schema. The tests load the built bundle with a stubbed React/DOM and drive the session-status source, covering pending collection, completion debounce, mode filtering, the settings page's staged save, the finish chime for a Session that is already on screen, notice suppression and withdrawal for an opened Session, entrance and exit retention, the upward spring, reduced-motion handling, the multi-question layout, and the theme palette.
 
 `lib/` is not committed. Build before installing a local checkout with `link:`; after that, Client-only changes are picked up by HMR or a page refresh. `pnpm pack --dry-run` should list `lib/`, `cordis.patch.yml`, `locale/*.json`, `README.md`, `CHANGELOG.md`, `docs/README.zh.md`, `docs/CHANGELOG.zh.md`, `LICENSE`, and `icon.svg`.
 

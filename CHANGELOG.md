@@ -7,6 +7,17 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+### Changed
+
+- **The cards are easier to scan and now move with a bit of jelly.** Each card
+  has a kind-specific icon, a clearer label and Session title, tactile option
+  markers, and refreshed spacing, borders, and buttons. New cards slide in from
+  the right with a small overshoot. Cards already on screen spring upward to
+  make room for a new card below them, and a leaving card slides off the right
+  before it is removed. Reduced-motion users see the same layout without the
+  movement. The English and Chinese README previews were refreshed in both
+  light and dark themes.
+
 ## [0.2.2] - 2026-12-17
 
 ### Added

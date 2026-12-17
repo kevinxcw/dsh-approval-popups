@@ -11,7 +11,7 @@
 
 > **状态：0.2.2 预览版。** 针对 DSH `0.3.0-rc.2` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
 
-![审批、提问和结束提示堆叠在 DSH Web UI 的右下角](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.2/docs/assets/preview-zh-light.png)
+![审批、提问和结束提示堆叠在 DSH Web UI 的右下角](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/main/docs/assets/preview-zh-light.png)
 
 *示例会话 + 真实组件渲染；配色跟随当前主题。*
 
@@ -37,10 +37,11 @@ DSH 会在发起请求的那个会话里显示审批或提问，并在侧边栏�
 几个日常使用中容易踩到的细节：
 
 - **当前会话不重复弹。** 正在看的那个会话，原生输入区已经显示了同一个请求，所以卡片堆会隐藏它的待处理卡片，避免重复。
+- **动效有方向，也有弹簧回弹。** 新卡片从右侧滑入并带一点果冻式过冲。新卡片追加在旧卡片下方，所以底部锚定的卡片堆会把已有卡片向上托起、再弹回原位。卡片移除时先向右滑出，动画结束前仍保留它原来的位置。开启「减少动态效果」时只保留卡片，不播放位移动画。
 - **没写完的回答会跟着进主视图。** 输入的文字、选中的选项和跳过状态保存在插件 store 里，而不是卡片组件的局部状态。打开该会话后弹窗卡片消失，主视图输入区会用同一份草稿接管，切换视图不需要重新输入。
 - **卡片上的回答就是正式回答。** 走的是 composer 卡片用的同一个 pending 对象，Host waterfall 只结算一次，原生卡片和这里会同时消失。
 - **单选题**把自定义输入框当作「另一个选项」：点进输入框，选中态从选项移到输入框（已输入的文字保留但暂不生效）；再点选项，选中态移回去。**多选题**允许「选中的选项 + 自定义文字」一起提交。
-- **卡片堆会滚动。** 卡片区最高 `72vh`，超出时在堆内滚动；卡片之外的页面区域保持点击穿透。
+- **卡片堆会滚动。** 卡片区最高 `76vh`，超出时在堆内滚动；卡片之外的页面区域保持点击穿透。
 - **结束提示只看 `running` 的下降沿。** 会话从运行中变为空闲，等待 1.6 秒确认后提示；跳过正在等待交互的会话，以及在设置里关闭了提醒的会话模式（`subagent` 默认关闭）。提示会一直留到你打开该会话或点「知道了」——在主视图打开就算已读，从侧边栏点开也一样。**提示音同样受模式开关约束**：模式允许提醒的会话结束都会响一声，包括你正看着的会话，以及窗口在后台时的那个会话。
 
 ## 快速开始
@@ -113,7 +114,7 @@ dsh --profile web --dump-config | grep -n -A3 dsh-approval-popups
 
 同一个组件在深色主题下的样子——卡片底色、主按钮文字和 hover 态都取自主题 token，第三方主题也能跟着变。
 
-<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.2/docs/assets/preview-zh-dark.png" alt="深色主题下的审批、提问和结束提示卡片" width="720">
+<img src="https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/main/docs/assets/preview-zh-dark.png" alt="深色主题下的审批、提问和结束提示卡片" width="720">
 
 ## 配置
 
@@ -191,11 +192,11 @@ Web Client 在浏览器支持时使用 `light-dark()`，否则退回到普通层
 pnpm install
 pnpm build       # 编译 Host 入口，并把 src/client.js 复制到 lib/client.js
 pnpm typecheck
-pnpm test        # pretest 先构建，再跑 30 个 node:test 用例
+pnpm test        # pretest 先构建，再跑 33 个 node:test 用例
 pnpm pack --dry-run
 ```
 
-`src/client.js` 故意用纯 JavaScript：Module Loader 直接执行这个 bundle，TypeScript 用于声明 volatile `Config` schema 的 Host 入口。测试用打桩的 React/DOM 加载构建产物，并驱动 session 状态源，覆盖待处理收集、完成防抖、模式过滤、配置页的分步保存、当前会话结束仍响提示音、打开会话后抑制与撤回提示、多题布局和主题配色。
+`src/client.js` 故意用纯 JavaScript：Module Loader 直接执行这个 bundle，TypeScript 用于声明 volatile `Config` schema 的 Host 入口。测试用打桩的 React/DOM 加载构建产物，并驱动 session 状态源，覆盖待处理收集、完成防抖、模式过滤、配置页的分步保存、当前会话结束仍响提示音、打开会话后抑制与撤回提示、入场与离场保留、向上弹簧回弹、减少动态效果处理、多题布局和主题配色。
 
 `lib/` 不提交。用 `link:` 安装本地目录前先构建；之后只改 Client 的改动由 HMR 或刷新页面生效。`pnpm pack --dry-run` 应包含 `lib/`、`cordis.patch.yml`、`locale/*.json`、`README.md`、`CHANGELOG.md`、`docs/README.zh.md`、`docs/CHANGELOG.zh.md`、`LICENSE` 和 `icon.svg`。
 

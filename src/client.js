@@ -3,6 +3,13 @@ window.__ModuleLoader__.load({
   factory: (require) => {
     const React = require('react')
     const h = React.createElement
+    const useIsomorphicLayoutEffect = typeof window !== 'undefined'
+      && typeof window.requestAnimationFrame === 'function'
+      ? React.useLayoutEffect
+      : React.useEffect
+    // React 19 treats `inert` as a boolean attribute; React 18 expects the
+    // empty-string HTML spelling. The harness owns 18, DSH ships 19.
+    const LEAVING_INERT = Number.parseInt(String(React.version ?? ''), 10) >= 19 ? true : ''
 
     /** Locale namespace owned by this plugin. */
     const NS = 'attention'
@@ -37,6 +44,12 @@ window.__ModuleLoader__.load({
 
     /** How many completions the store keeps. */
     const COMPLETION_LIMIT = 12
+
+    /** Time a leaving card stays mounted so its exit motion can finish. */
+    const CARD_EXIT_MS = 480
+
+    /** Duration of the spring that carries existing cards to their new slot. */
+    const CARD_SHIFT_MS = 640
 
     const zh = {
       'region': '待处理提醒',
@@ -126,91 +139,149 @@ window.__ModuleLoader__.load({
       // bg-layer-1 in dark; and the brand fill is monochrome, so its label needs
       // --dsw-alias-label-primary-foreground (white on black in light,
       // near-black on white in dark) instead of a hard-coded white.
-      '.att-root{position:fixed;right:18px;bottom:18px;z-index:80;display:flex;flex-direction:column;gap:10px;',
-      'width:min(420px,calc(100vw - 32px));max-height:min(72vh,760px);overflow-y:auto;pointer-events:auto;',
-      'font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);',
+      '.att-root{position:fixed;right:16px;bottom:16px;z-index:80;width:min(432px,calc(100vw - 24px));',
+      'pointer-events:none;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.att-root *{box-sizing:border-box}',
+      '.att-scroll{display:flex;flex-direction:column;gap:12px;max-height:min(76vh,780px);',
+      'overflow-y:auto;overflow-x:clip;padding:14px;margin:-14px;pointer-events:auto;',
       'scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l2) transparent;',
       'overscroll-behavior:contain}',
-      '.att-root *{box-sizing:border-box}',
-      '.att-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);',
+      // The wrapper is the spring/FLIP layer; the card itself carries the
+      // horizontal entry and exit motion, so the two effects never fight over
+      // the same transform.
+      '.att-item{position:relative;z-index:0;flex:none;min-width:0;will-change:transform}',
+      '.att-item:not(:last-child){z-index:1}',
+      '.att-item[data-phase="leaving"]{pointer-events:none}',
+      '.att-card{--att-accent:var(--dsw-alias-brand-primary);position:relative;background:var(--dsw-alias-bg-layer-1);',
+      'border:1px solid color-mix(in srgb,var(--dsw-alias-border-l2) 84%,transparent);',
       // flex:none is load-bearing: overflow:hidden makes the automatic minimum
       // height of a flex item zero, so without it a tall card (many questions)
-      // shrinks to the stack's max-height and clips its own submit row.
-      'border-radius:12px;flex:none;box-shadow:var(--dsw-elevation-prominent,0 12px 30px rgba(0,0,0,.16));',
-      'overflow:hidden;animation:att-in .16s ease-out}',
+      // shrinks to the stack max-height and clips its own submit row.
+      'border-radius:16px;flex:none;',
+      'box-shadow:0 1px 2px rgba(0,0,0,.05),var(--dsw-elevation-prominent,0 12px 30px rgba(0,0,0,.16));',
+      'overflow:hidden;transition:border-color .18s ease,box-shadow .18s ease}',
       '.att-composer{width:100%;max-width:100%}',
       '@supports (color:light-dark(#000,#fff)){',
       '.att-card{background:light-dark(var(--dsw-alias-bg-overlay),var(--dsw-alias-bg-layer-1))}}',
-      '.att-card[data-tone="warn"]{border-color:var(--dsw-alias-state-warn-primary)}',
-      '.att-head{display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:38px;',
-      'background:var(--dsw-alias-bg-layer-2);border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.att-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}',
-      '.att-dot[data-tone="warn"]{background:var(--dsw-alias-state-warn-primary);',
-      'box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-warn-primary) 18%,transparent)}',
-      '.att-dot[data-tone="done"]{background:var(--dsw-alias-state-success-primary)}',
-      '.att-kind{flex:none;font-size:12px;color:var(--dsw-alias-label-secondary)}',
-      '.att-title{flex:1;min-width:0;padding:0;border:0;background:transparent;font:inherit;font-size:12px;',
-      'color:var(--dsw-alias-label-tertiary);text-align:right;cursor:pointer;overflow:hidden;',
-      'text-overflow:ellipsis;white-space:nowrap}',
-      '.att-title:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}',
-      '.att-body{display:flex;flex-direction:column;gap:8px;padding:12px}',
-      '.att-qtext{margin:0;font-size:13px;color:var(--dsw-alias-label-primary);',
+      '.att-card[data-tone="warn"]{--att-accent:var(--dsw-alias-state-warn-primary);',
+      'border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 42%,var(--dsw-alias-border-l2))}',
+      '.att-card[data-tone="done"]{--att-accent:var(--dsw-alias-state-success-primary);',
+      'border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 30%,var(--dsw-alias-border-l2))}',
+      '.att-head{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 11px;min-height:50px;',
+      'background:linear-gradient(105deg,color-mix(in srgb,var(--att-accent) 10%,var(--dsw-alias-bg-layer-2)),',
+      'var(--dsw-alias-bg-layer-2) 68%);border-bottom:1px solid var(--dsw-alias-border-l1)}',
+      '.att-glyph{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:10px;',
+      'color:var(--att-accent);background:color-mix(in srgb,var(--att-accent) 12%,var(--dsw-alias-bg-layer-1));',
+      'border:1px solid color-mix(in srgb,var(--att-accent) 22%,transparent)}',
+      '.att-icon{display:block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;',
+      'stroke-linecap:round;stroke-linejoin:round}',
+      '.att-heading{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:1;min-width:0}',
+      '.att-kind{font-size:10.5px;line-height:15px;font-weight:650;letter-spacing:.065em;text-transform:uppercase;',
+      'color:var(--dsw-alias-label-secondary)}',
+      '.att-title{display:inline-flex;align-items:center;gap:2px;max-width:100%;min-width:0;padding:0;border:0;',
+      'background:transparent;font:inherit;font-size:12.5px;line-height:18px;font-weight:500;',
+      'color:var(--dsw-alias-label-secondary);text-align:left;cursor:pointer}',
+      '.att-title-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.att-title:hover{color:var(--dsw-alias-label-primary)}',
+      '.att-title-icon{width:12px;height:12px;opacity:.45;transition:transform .18s ease,opacity .18s ease}',
+      '.att-title:hover .att-title-icon{opacity:.9;transform:translateX(1px)}',
+      '.att-count{flex:none;margin-left:auto;padding:2px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);',
+      'background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 65%,transparent);font-size:11px;line-height:16px;',
+      'color:var(--dsw-alias-label-secondary);white-space:nowrap}',
+      '.att-body{display:flex;flex-direction:column;gap:10px;padding:13px}',
+      '.att-qtext{margin:0;font-size:13px;line-height:20px;font-weight:500;color:var(--dsw-alias-label-primary);',
       'white-space:pre-wrap;word-break:break-word}',
-      '.att-qhead{font-size:11px;letter-spacing:.02em;text-transform:uppercase;',
+      '.att-qhead{font-size:10.5px;line-height:15px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;',
       'color:var(--dsw-alias-label-tertiary)}',
-      '.att-mono{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);',
-      'font-size:12px;color:var(--dsw-alias-label-secondary);word-break:break-all}',
-      '.att-plan{max-height:140px;overflow:auto;margin:0;padding:8px 10px;border-radius:8px;',
+      '.att-mono{align-self:flex-start;max-width:100%;padding:2px 7px;border-radius:6px;',
+      'border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);',
+      'font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);',
+      'font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
+      '.att-plan{max-height:150px;overflow:auto;margin:0;padding:9px 11px;border-radius:10px;',
       'border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);',
       'color:var(--dsw-alias-label-secondary);',
-      'font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:18px;',
-      'white-space:pre-wrap}',
-      '.att-opt{display:flex;flex-direction:column;gap:2px;width:100%;padding:7px 9px;border-radius:8px;',
-      'border:1px solid var(--dsw-alias-border-l1);background:transparent;color:inherit;',
-      'font:inherit;font-size:12px;text-align:left;cursor:pointer}',
-      '.att-opt:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
+      'font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);',
+      'font-size:11.5px;line-height:18px;white-space:pre-wrap}',
+      '.att-rows{display:flex;flex-direction:column;gap:14px}',
+      '.att-question{display:flex;flex-direction:column;gap:8px;min-width:0}',
+      '.att-question+.att-question{padding-top:13px;border-top:1px solid var(--dsw-alias-border-l1)}',
+      '.att-options{display:flex;flex-direction:column;gap:6px}',
+      '.att-opt{display:flex;align-items:flex-start;gap:9px;width:100%;padding:9px 10px;border-radius:11px;',
+      'border:1px solid var(--dsw-alias-border-l1);background:color-mix(in srgb,var(--dsw-alias-bg-base) 55%,transparent);',
+      'color:inherit;font:inherit;font-size:12.5px;line-height:18px;text-align:left;cursor:pointer;',
+      'transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease}',
+      '.att-opt:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);',
+      'border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 28%,var(--dsw-alias-border-l2))}',
       '.att-opt[data-selected="true"]{border-color:var(--dsw-alias-brand-primary);',
-      'background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
+      'background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);',
+      'box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent)}',
       '.att-opt[data-selected="true"]:hover:not(:disabled){',
-      'background:color-mix(in srgb,var(--dsw-alias-brand-primary) 16%,transparent)}',
-      '.att-opt:disabled{opacity:.6;cursor:default}',
-      '.att-opt-desc{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}',
-      '.att-input{width:100%;min-height:52px;max-height:132px;resize:vertical;padding:7px 9px;border-radius:8px;',
+      'background:color-mix(in srgb,var(--dsw-alias-brand-primary) 15%,transparent)}',
+      '.att-opt:disabled{opacity:.55;cursor:default}',
+      '.att-opt-mark{flex:none;display:grid;place-items:center;width:17px;height:17px;margin-top:1px;',
+      'border-radius:50%;border:1.5px solid var(--dsw-alias-border-l2);',
+      'color:var(--dsw-alias-label-primary-foreground);background:transparent;',
+      'transition:background-color .16s ease,border-color .16s ease}',
+      '.att-opt[data-multi="true"] .att-opt-mark{border-radius:5px}',
+      '.att-opt-mark .att-icon{width:12px;height:12px;opacity:0;transform:scale(.4);',
+      'transition:opacity .16s ease,transform .2s cubic-bezier(.2,1.4,.4,1)}',
+      '.att-opt[data-selected="true"] .att-opt-mark{border-color:var(--dsw-alias-brand-primary);',
+      'background:var(--dsw-alias-brand-primary)}',
+      '.att-opt[data-selected="true"] .att-opt-mark .att-icon{opacity:1;transform:scale(1)}',
+      '.att-opt-copy{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}',
+      '.att-opt-label{font-weight:500;overflow-wrap:anywhere}',
+      '.att-opt-desc{font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-tertiary)}',
+      '.att-input{width:100%;min-height:48px;max-height:132px;resize:vertical;padding:8px 10px;border-radius:10px;',
       'border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);',
-      'color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px}',
+      'color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;',
+      'transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}',
       '.att-input::placeholder{color:var(--dsw-alias-label-tertiary)}',
-      '.att-input{transition:border-color .12s ease,background-color .12s ease}',
-      '.att-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}',
+      '.att-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary);',
+      'box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary) 12%,transparent)}',
       '.att-input[data-active="true"]{border-color:var(--dsw-alias-brand-primary);',
-      'background:color-mix(in srgb,var(--dsw-alias-brand-primary) 6%,transparent)}',
-      '.att-actions{display:flex;justify-content:flex-end;gap:8px}',
-      '.att-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);',
-      'background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;',
-      'cursor:pointer;white-space:nowrap;transition:background-color .12s ease,box-shadow .12s ease}',
+      'background:color-mix(in srgb,var(--dsw-alias-brand-primary) 4%,var(--dsw-alias-bg-base))}',
+      '.att-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.att-btn{height:32px;min-height:32px;padding:0 14px;border-radius:10px;',
+      'border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);',
+      'font:inherit;font-size:12px;font-weight:550;cursor:pointer;white-space:nowrap;',
+      'transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s ease}',
       '.att-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
-      '.att-btn:disabled{opacity:.5;cursor:default}',
+      '.att-btn:active:not(:disabled){transform:translateY(1px)}',
+      '.att-btn:disabled{opacity:.48;cursor:default;box-shadow:none}',
       '.att-btn[data-variant="primary"]{background:var(--dsw-alias-brand-primary);',
-      'border-color:transparent;color:var(--dsw-alias-label-primary-foreground)}',
+      'border-color:transparent;color:var(--dsw-alias-label-primary-foreground);',
+      'box-shadow:0 4px 12px -6px color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,transparent)}',
       '.att-btn[data-variant="primary"]:hover:not(:disabled){',
       'background-color:var(--dsw-alias-button-primary-hover);box-shadow:var(--dsw-shadow-lv1)}',
       '.att-btn[data-variant="primary"]:active:not(:disabled){',
       'background-color:var(--dsw-alias-button-primary-hover);',
       'box-shadow:inset 0 0 0 999px var(--dsw-alias-interactive-bg-hover)}',
-      '.att-btn[data-variant="danger"]{color:var(--dsw-alias-state-error-primary)}',
+      '.att-btn[data-variant="danger"]{color:var(--dsw-alias-state-error-primary);',
+      'border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 26%,var(--dsw-alias-border-l2));',
+      'background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 4%,transparent)}',
       '.att-btn[data-variant="danger"]:hover:not(:disabled){',
       'background:var(--dsw-alias-interactive-bg-hover-danger)}',
       '.att-grow{flex:1}',
-      '.att-rows{display:flex;flex-direction:column;gap:2px}',
-      '.att-row{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:8px;',
-      'background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}',
+      '.att-list{display:flex;flex-direction:column;gap:4px;margin:0 -4px}',
+      '.att-row{display:flex;align-items:center;gap:8px;width:100%;padding:8px 6px;border:0;border-radius:9px;',
+      'background:transparent;color:inherit;font:inherit;font-size:12.5px;line-height:18px;text-align:left;',
+      'cursor:pointer;transition:background-color .16s ease}',
       '.att-row:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      '.att-row-mark{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:7px;',
+      'background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 11%,transparent);',
+      'color:var(--dsw-alias-state-success-primary)}',
+      '.att-row-mark .att-icon{width:13px;height:13px}',
       '.att-row-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.att-row-action{flex:none;font-size:12px;color:var(--dsw-alias-brand-primary)}',
-      '.att-more{font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.att-row-action{flex:none;display:inline-flex;align-items:center;gap:1px;font-size:11.5px;font-weight:500;',
+      'color:var(--dsw-alias-brand-primary);transition:transform .16s ease}',
+      '.att-row:hover .att-row-action{transform:translateX(1px)}',
+      '.att-row-action .att-title-icon{opacity:.7}',
+      '.att-more{font-size:11.5px;color:var(--dsw-alias-label-tertiary)}',
       '.att-error{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary);',
       'word-break:break-word}',
-      '.att-skip{align-self:flex-start;padding:0;border:0;background:transparent;font:inherit;font-size:11px;',
-      'color:var(--dsw-alias-label-tertiary);cursor:pointer;text-decoration:underline}',
+      '.att-skip{align-self:flex-start;padding:0;border:0;background:transparent;font:inherit;font-size:11.5px;',
+      'line-height:17px;color:var(--dsw-alias-label-tertiary);cursor:pointer;text-decoration:underline;',
+      'text-underline-offset:2px}',
       '.att-skip:hover{color:var(--dsw-alias-label-primary)}',
       '.att-cfg{display:flex;flex-direction:column;gap:14px;max-width:640px}',
       '.att-cfg-title{margin:0;font-size:16px;line-height:24px;font-weight:600}',
@@ -228,8 +299,29 @@ window.__ModuleLoader__.load({
       '.att-cfg-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}',
       '.att-cfg-actions{display:flex;align-items:center;gap:10px}',
       '.att-cfg-check:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
-      '@keyframes att-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}',
-      '@media (prefers-reduced-motion:reduce){.att-card{animation:none}}',
+      // New cards arrive from the right edge; leaving cards leave the same way.
+      // The keyframes overshoot and settle like a soft jelly instead of a linear
+      // slide. Existing cards are moved by a FLIP spring in AttentionStack.
+      '@keyframes att-enter-right{',
+      '0%{opacity:0;transform:translate3d(44px,0,0) scale(.9) rotate(.8deg);',
+      'animation-timing-function:cubic-bezier(.22,.61,.36,1)}',
+      '58%{opacity:1;transform:translate3d(-5px,0,0) scale(1.024) rotate(-.35deg);',
+      'animation-timing-function:cubic-bezier(.4,0,.2,1)}',
+      '80%{transform:translate3d(2px,0,0) scale(.994) rotate(.1deg);',
+      'animation-timing-function:cubic-bezier(.4,0,.2,1)}',
+      '100%{opacity:1;transform:translate3d(0,0,0) scale(1) rotate(0)}}',
+      '@keyframes att-leave-right{',
+      '0%{opacity:1;transform:translate3d(0,0,0) scale(1);animation-timing-function:cubic-bezier(.35,0,.65,1)}',
+      '22%{opacity:1;transform:translate3d(7px,0,0) scale(.99)}',
+      '100%{opacity:0;transform:translate3d(56px,0,0) scale(.92)}}',
+      '.att-item[data-phase="enter"] .att-card{animation:att-enter-right .64s both;animation-delay:.06s}',
+      '.att-item[data-phase="leaving"] .att-card{animation:att-leave-right .48s both}',
+      '@media (prefers-reduced-motion:reduce){',
+      '.att-item[data-phase="enter"] .att-card{animation:none}',
+      '.att-item[data-phase="leaving"] .att-card{animation:none}',
+      '.att-item[data-phase="leaving"]{display:none}',
+      '.att-btn,.att-opt,.att-opt-mark .att-icon,.att-row-action,.att-title-icon,.att-input{transition:none}',
+      '.att-card{transition:none}}',
       '.att-btn:focus-visible,.att-opt:focus-visible,.att-row:focus-visible,.att-title:focus-visible{',
       'outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
     ].join('')
@@ -299,6 +391,176 @@ window.__ModuleLoader__.load({
       return Array.isArray(drafts) && drafts.some((draft) => (
         draft.selected.length > 0 || draft.custom.trim() !== '' || draft.skipped
       ))
+    }
+
+    /** Compare the small dependency lists that decide whether a card's payload changed. */
+    function sameDeps(a, b) {
+      if (a === b) return true
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+      for (let index = 0; index < a.length; index += 1) {
+        if (!Object.is(a[index], b[index])) return false
+      }
+      return true
+    }
+
+    function prefersReducedMotion() {
+      return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    }
+
+    /**
+     * Keep removed cards mounted just long enough to slide off the right edge.
+     * Current cards keep their identity (and DOM node) when their payload
+     * changes; a key that disappears becomes a frozen "leaving" entry. The
+     * frozen entry stays in its old slot so the remaining cards do not jump
+     * until the exit motion is over.
+     */
+    function useAnimatedCards(cards, exitMs) {
+      const [entries, setEntries] = React.useState(() => (
+        cards.map((card) => ({ card, phase: 'enter' }))
+      ))
+      const cardsRef = React.useRef(cards)
+      cardsRef.current = cards
+      const timers = React.useRef(new Map())
+
+      useIsomorphicLayoutEffect(() => {
+        setEntries((previous) => {
+          const current = cardsRef.current
+          const currentKeys = new Set(current.map((card) => card.key))
+          const previousByKey = new Map(previous.map((entry) => [entry.card.key, entry]))
+          let changed = false
+
+          const next = current.map((card) => {
+            const old = previousByKey.get(card.key)
+            if (old === undefined || old.phase === 'leaving') {
+              changed = true
+              return { card, phase: 'enter' }
+            }
+            if (sameDeps(old.card.deps, card.deps)) return old
+            changed = true
+            return { card, phase: old.phase }
+          })
+
+          // Reinsert each ghost just before the first still-present card that
+          // followed it before. This keeps the stack visually stable while an
+          // item is leaving, including when several neighbours leave together.
+          for (let index = 0; index < previous.length; index += 1) {
+            const old = previous[index]
+            if (currentKeys.has(old.card.key)) continue
+            const ghost = old.phase === 'leaving' ? old : { card: old.card, phase: 'leaving' }
+            if (ghost !== old) changed = true
+            let anchor = null
+            for (let following = index + 1; following < previous.length; following += 1) {
+              if (currentKeys.has(previous[following].card.key)) {
+                anchor = previous[following].card.key
+                break
+              }
+            }
+            const anchorAt = anchor === null
+              ? -1
+              : next.findIndex((entry) => entry.card.key === anchor)
+            if (anchorAt === -1) next.push(ghost)
+            else next.splice(anchorAt, 0, ghost)
+          }
+
+          const same = !changed
+            && next.length === previous.length
+            && next.every((entry, index) => entry === previous[index])
+          return same ? previous : next
+        })
+      }, [cards])
+
+      useIsomorphicLayoutEffect(() => {
+        const leaving = new Set(entries
+          .filter((entry) => entry.phase === 'leaving')
+          .map((entry) => entry.card.key))
+        // A card that returned before its exit timer fired is alive again.
+        for (const [key, timer] of timers.current) {
+          if (!leaving.has(key)) {
+            clearTimeout(timer)
+            timers.current.delete(key)
+          }
+        }
+        for (const key of leaving) {
+          if (timers.current.has(key)) continue
+          const timer = setTimeout(() => {
+            timers.current.delete(key)
+            setEntries((previous) => {
+              const next = previous.filter((entry) => !(
+                entry.phase === 'leaving' && entry.card.key === key
+              ))
+              return next.length === previous.length ? previous : next
+            })
+          }, exitMs)
+          timers.current.set(key, timer)
+        }
+      }, [entries, exitMs])
+
+      React.useEffect(() => () => {
+        for (const timer of timers.current.values()) clearTimeout(timer)
+        timers.current.clear()
+      }, [])
+
+      return entries
+    }
+
+    /**
+     * FLIP the cards that were already on screen to their new vertical slots.
+     * New cards are appended below the existing ones, so making room moves the
+     * old cards upward. Starting the spring at their previous top position is
+     * what makes that move feel physical instead of teleporting.
+     */
+    function useJellyShift(entries, nodes) {
+      const lastTops = React.useRef(new Map())
+
+      useIsomorphicLayoutEffect(() => {
+        const tops = new Map()
+        for (const entry of entries) {
+          if (entry.phase === 'leaving') continue
+          const node = nodes.current.get(entry.card.key)
+          if (node === undefined || typeof node.getBoundingClientRect !== 'function') continue
+          const top = node.getBoundingClientRect().top
+          tops.set(entry.card.key, top)
+          const before = lastTops.current.get(entry.card.key)
+          if (before === undefined || prefersReducedMotion()) continue
+          const delta = before - top
+          if (Math.abs(delta) < 1 || typeof node.animate !== 'function') continue
+          if (typeof node.getAnimations === 'function') {
+            for (const animation of node.getAnimations()) {
+              if (animation.id === 'att-shift') animation.cancel()
+            }
+          }
+          const direction = delta >= 0 ? -1 : 1
+          const lift = Math.min(7, Math.max(3, Math.abs(delta) * 0.05))
+          const animation = node.animate([
+            {
+              transform: `translate3d(0,${delta}px,0)`,
+              offset: 0,
+              easing: 'cubic-bezier(.22,.72,.28,1)',
+            },
+            {
+              transform: `translate3d(0,${direction * lift}px,0)`,
+              offset: 0.4,
+              easing: 'cubic-bezier(.4,0,.3,1)',
+            },
+            {
+              transform: `translate3d(0,${direction * lift * -0.35}px,0)`,
+              offset: 0.6,
+              easing: 'cubic-bezier(.4,0,.3,1)',
+            },
+            {
+              transform: `translate3d(0,${direction * lift * 0.12}px,0)`,
+              offset: 0.78,
+              easing: 'ease-out',
+            },
+            { transform: `translate3d(0,${direction * lift * -0.04}px,0)`, offset: 0.9 },
+            { transform: 'translate3d(0,0,0)', offset: 1 },
+          ], { duration: CARD_SHIFT_MS, fill: 'none' })
+          animation.id = 'att-shift'
+        }
+        lastTops.current = tops
+      }, [entries, nodes])
     }
 
     /**
@@ -686,17 +948,63 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Shared card chrome: tone dot, kind label, and a Session title that opens it. */
-    function CardShell({ tone, kind, title, onOpen, children }) {
+    /**
+     * Small stroke icons drawn from the current text color, so they follow the
+     * active theme and need no image asset or icon dependency.
+     */
+    const ICONS = {
+      approval: [
+        'M12 3 5 6v5.1c0 4.3 2.9 7.5 7 9.2 4.1-1.7 7-4.9 7-9.2V6l-7-3Z',
+        'm8.8 12.1 2.2 2.2 4.3-4.4',
+      ],
+      question: [
+        'M20.5 11.2a7.8 7.8 0 0 1-7.8 7.8H5.4L3 21v-6.2a8.3 8.3 0 0 1 8-11.3h1.7a7.8 7.8 0 0 1 7.8 7.7Z',
+        'M9.4 9.1a2.7 2.7 0 1 1 4.5 2.1c-.9.7-1.7 1.2-1.7 2.4',
+        'M12.2 16.5h.01',
+      ],
+      plan: [
+        'M9 4.5h6v2.3H9z',
+        'M9 5.6H6.5v14h11v-14H15',
+        'M8.8 11h6.4',
+        'M8.8 14.5h4.4',
+      ],
+      done: [
+        'M20.3 11.2V12a8.3 8.3 0 1 1-4.9-7.6',
+        'm8.2 11.8 3.4 3.4 8.2-8.5',
+      ],
+      chevron: ['m9 6 6 6-6 6'],
+      check: ['m5 12.6 4.4 4.4L19 6.5'],
+    }
+
+    function Icon({ name, className }) {
       return h(
-        'section',
-        { className: 'att-card', 'data-tone': tone },
+        'svg',
+        {
+          className: className === undefined ? 'att-icon' : `att-icon ${className}`,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          'aria-hidden': true,
+          focusable: 'false',
+        },
+        (ICONS[name] ?? ICONS.question).map((d) => h('path', { key: d, d })),
+      )
+    }
+
+    /** Shared header: kind icon and label above a Session title that opens it. */
+    function CardHeader({ tone, icon, kind, title, onOpen, extra }) {
+      return h(
+        'header',
+        { className: 'att-head' },
+        h('span', { className: 'att-glyph', 'data-tone': tone, 'aria-hidden': true }, h(Icon, { name: icon })),
         h(
-          'header',
-          { className: 'att-head' },
-          h('span', { className: 'att-dot', 'data-tone': tone }),
+          'span',
+          { className: 'att-heading' },
           h('span', { className: 'att-kind' }, kind),
-          h(
+          title === undefined ? null : h(
             'button',
             {
               type: 'button',
@@ -704,15 +1012,26 @@ window.__ModuleLoader__.load({
               title,
               onClick: onOpen,
             },
-            title,
+            h('span', { className: 'att-title-text' }, title),
+            h(Icon, { name: 'chevron', className: 'att-title-icon' }),
           ),
         ),
+        extra === undefined || extra === '' ? null : h('span', { className: 'att-count' }, extra),
+      )
+    }
+
+    /** Shared card chrome: tone accent, header and padded body. */
+    function CardShell({ tone, icon, kind, title, onOpen, children }) {
+      return h(
+        'section',
+        { className: 'att-card', 'data-tone': tone },
+        h(CardHeader, { tone, icon, kind, title, onOpen }),
         h('div', { className: 'att-body' }, React.Children.toArray(children)),
       )
     }
 
     /** One pending approval: the same one-shot decision the composer card offers. */
-    function ApprovalCard({ item, t, titleOf, openSession, resolveText }) {
+    function ApprovalCard({ item, t, title, openSession, resolveText }) {
       const pending = item.pending
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState(null)
@@ -745,8 +1064,9 @@ window.__ModuleLoader__.load({
         CardShell,
         {
           tone: 'warn',
+          icon: 'approval',
           kind: t('kind.approval'),
-          title: titleOf(item.sessionId),
+          title,
           onOpen: () => openSession(item.sessionId),
         },
         h('p', { className: 'att-qtext' }, headline),
@@ -782,7 +1102,7 @@ window.__ModuleLoader__.load({
     }
 
     /** One plan waiting for approval: the plan text plus approve / send back. */
-    function PlanReviewCard({ item, plan, t, titleOf, openSession }) {
+    function PlanReviewCard({ item, plan, t, title, openSession }) {
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState(null)
 
@@ -805,9 +1125,10 @@ window.__ModuleLoader__.load({
       return h(
         CardShell,
         {
-          tone: 'warn',
+          tone: 'brand',
+          icon: 'plan',
           kind: t('kind.plan'),
-          title: titleOf(item.sessionId),
+          title,
           onOpen: () => openSession(item.sessionId),
         },
         h('p', { className: 'att-qtext' }, plan.question),
@@ -942,7 +1263,7 @@ window.__ModuleLoader__.load({
           { className: 'att-rows' },
           questions.map((question, index) => h(
             'div',
-            { key: question.id ?? String(index), className: 'att-body', style: { padding: 0 } },
+            { key: question.id ?? String(index), className: 'att-question' },
             question.header === undefined || question.header === ''
               ? null
               : h('div', { className: 'att-qhead' }, question.header),
@@ -950,25 +1271,43 @@ window.__ModuleLoader__.load({
             typeof question.detail !== 'string' || question.detail === ''
               ? null
               : h('pre', { className: 'att-plan' }, question.detail),
-            ...(Array.isArray(question.options) ? question.options : []).map((option) => h(
-              'button',
-              {
-                key: option.label,
-                type: 'button',
-                className: 'att-opt',
-                'data-selected': (
-                  question.multiSelect === true
+            ...(Array.isArray(question.options) && question.options.length > 0 ? [
+              h(
+                'div',
+                { key: 'options', className: 'att-options' },
+                question.options.map((option) => {
+                  const selected = question.multiSelect === true
                     ? drafts[index].selected.includes(option.label)
                     : drafts[index].mode === 'option' && drafts[index].selected.includes(option.label)
-                ) ? 'true' : 'false',
-                disabled: busy,
-                onClick: () => toggle(index, option.label, question.multiSelect),
-              },
-              h('span', { className: 'att-opt-label' }, option.label),
-              typeof option.description === 'string' && option.description !== ''
-                ? h('span', { className: 'att-opt-desc' }, option.description)
-                : null,
-            )),
+                  return h(
+                    'button',
+                    {
+                      key: option.label,
+                      type: 'button',
+                      className: 'att-opt',
+                      'data-selected': selected ? 'true' : 'false',
+                      'data-multi': question.multiSelect === true ? 'true' : 'false',
+                      'aria-pressed': selected ? 'true' : 'false',
+                      disabled: busy,
+                      onClick: () => toggle(index, option.label, question.multiSelect),
+                    },
+                    h(
+                      'span',
+                      { className: 'att-opt-mark', 'aria-hidden': true },
+                      h(Icon, { name: 'check' }),
+                    ),
+                    h(
+                      'span',
+                      { className: 'att-opt-copy' },
+                      h('span', { className: 'att-opt-label' }, option.label),
+                      typeof option.description === 'string' && option.description !== ''
+                        ? h('span', { className: 'att-opt-desc' }, option.description)
+                        : null,
+                    ),
+                  )
+                }),
+              ),
+            ] : []),
             h('textarea', {
               className: 'att-input',
               rows: 2,
@@ -1022,13 +1361,14 @@ window.__ModuleLoader__.load({
 
     /** The popup-card presentation of a question batch. */
     function QuestionCard(props) {
-      const { item, t, titleOf, openSession } = props
+      const { item, t, title, openSession } = props
       return h(
         CardShell,
         {
-          tone: 'warn',
+          tone: 'brand',
+          icon: 'question',
           kind: t('kind.question'),
-          title: titleOf(item.sessionId),
+          title,
           onOpen: () => openSession(item.sessionId),
         },
         h(QuestionForm, props),
@@ -1073,43 +1413,40 @@ window.__ModuleLoader__.load({
     }
 
     /** One aggregated card for sessions that finished while you were elsewhere. */
-    function CompletionCard({ completions, t, titleOf, openSession, store }) {
-      const shown = completions.slice(0, COMPLETION_ROWS)
+    function CompletionCard({ completions, rows, t, openSession, store }) {
+      const shown = rows.slice(0, COMPLETION_ROWS)
       const extra = completions.length - shown.length
+      const count = completions.length === 1 ? '' : t('done.n', { n: completions.length })
       return h(
         'section',
-        { className: 'att-card' },
-        h(
-          'header',
-          { className: 'att-head' },
-          h('span', { className: 'att-dot', 'data-tone': 'done' }),
-          h('span', { className: 'att-kind' }, t('kind.done')),
-          h(
-            'span',
-            { className: 'att-kind', style: { marginLeft: 'auto', opacity: 0.8 } },
-            completions.length === 1 ? '' : t('done.n', { n: completions.length }),
-          ),
-        ),
+        { className: 'att-card', 'data-tone': 'done' },
+        h(CardHeader, { tone: 'done', icon: 'done', kind: t('kind.done'), extra: count }),
         h(
           'div',
           { className: 'att-body' },
           h(
             'div',
-            { className: 'att-rows' },
+            { className: 'att-list' },
             shown.map((entry) => h(
               'button',
               {
                 key: entry.sessionId,
                 type: 'button',
                 className: 'att-row',
-                title: titleOf(entry.sessionId),
+                title: entry.title,
                 onClick: () => {
                   openSession(entry.sessionId)
                   store.dismiss(entry.sessionId)
                 },
               },
-              h('span', { className: 'att-row-title' }, titleOf(entry.sessionId)),
-              h('span', { className: 'att-row-action' }, t('open')),
+              h('span', { className: 'att-row-mark', 'aria-hidden': true }, h(Icon, { name: 'done' })),
+              h('span', { className: 'att-row-title' }, entry.title),
+              h(
+                'span',
+                { className: 'att-row-action' },
+                t('open'),
+                h(Icon, { name: 'chevron', className: 'att-title-icon' }),
+              ),
             )),
           ),
           extra > 0 ? h('div', { className: 'att-more' }, t('done.more', { n: extra })) : null,
@@ -1255,42 +1592,55 @@ window.__ModuleLoader__.load({
       })
       const panelActive = usePanelInfo((info) => info.activePanelId !== null)
 
-      const title = (id) => {
+      const titleOf = (id) => {
         const row = byId === undefined ? undefined : byId[id]
         const value = row !== undefined && typeof row.title === 'string' ? row.title.trim() : ''
         return value === '' ? t('unnamed') : value
       }
 
+      // The stack is anchored at its bottom edge. Render older cards first and
+      // append new ones below, so a new card grows the stack upward and pushes
+      // every card already on screen up one slot. The FLIP spring below turns
+      // that layout change into motion instead of a jump.
       const visible = snapshot.pending.filter((item) => (
         panelActive === true || item.sessionId !== currentId
-      ))
+      )).slice().reverse()
 
-      const cards = visible.map((item) => {
+      const liveCards = visible.map((item) => {
         const draftKey = draftKeyOf(item.sessionId, item.key)
-        return h(PendingCard, {
+        const draft = snapshot.drafts.get(draftKey)
+        const title = titleOf(item.sessionId)
+        return {
           key: draftKey,
+          type: 'pending',
           item,
-          draft: snapshot.drafts.get(draftKey),
-          setDraft: (next) => store.setQuestionDraft(item.sessionId, item.key, next),
-          t,
-          titleOf: title,
-          openSession,
-          resolveText,
-        })
+          draft,
+          title,
+          // Kept small and explicit so draft keystrokes update the card without
+          // restarting its enter or spring animation.
+          deps: [item.pending, item.kind, draft, title, t],
+        }
       })
 
       if (snapshot.completions.length > 0) {
-        cards.push(h(CompletionCard, {
-          key: 'att-completions',
-          completions: snapshot.completions,
-          t,
-          titleOf: title,
-          openSession,
-          store,
+        const rows = snapshot.completions.map((entry) => ({
+          ...entry,
+          title: titleOf(entry.sessionId),
         }))
+        liveCards.push({
+          key: 'att-completions',
+          type: 'completion',
+          completions: snapshot.completions,
+          rows,
+          deps: [snapshot.completions, rows.map((row) => row.title).join('\u0000'), t],
+        })
       }
 
-      if (cards.length === 0) return null
+      const entries = useAnimatedCards(liveCards, CARD_EXIT_MS)
+      const nodes = React.useRef(new Map())
+      useJellyShift(entries, nodes)
+
+      if (entries.length === 0) return null
       return h(
         'div',
         {
@@ -1303,7 +1653,46 @@ window.__ModuleLoader__.load({
           // clicks and scrolls inside the stack must not start a window drag.
           'data-window-drag-exclude': true,
         },
-        cards,
+        h(
+          'div',
+          { className: 'att-scroll' },
+          entries.map((entry) => {
+            const card = entry.card
+            const content = card.type === 'pending'
+              ? h(PendingCard, {
+                item: card.item,
+                draft: card.draft,
+                setDraft: (next) => store.setQuestionDraft(card.item.sessionId, card.item.key, next),
+                t,
+                title: card.title,
+                openSession,
+                resolveText,
+              })
+              : h(CompletionCard, {
+                completions: card.completions,
+                rows: card.rows,
+                t,
+                openSession,
+                store,
+              })
+            return h(
+              'div',
+              {
+                key: card.key,
+                className: 'att-item',
+                'data-card-key': card.key,
+                'data-phase': entry.phase,
+                'aria-hidden': entry.phase === 'leaving' ? 'true' : undefined,
+                inert: entry.phase === 'leaving' ? LEAVING_INERT : undefined,
+                ref: (node) => {
+                  if (node === null || node === undefined) nodes.current.delete(card.key)
+                  else nodes.current.set(card.key, node)
+                },
+              },
+              content,
+            )
+          }),
+        ),
       )
     }
 

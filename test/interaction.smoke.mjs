@@ -40,6 +40,7 @@ async function loadBundle() {
 }
 
 const t = (key, params) => (params === undefined ? key : `${key}|${JSON.stringify(params)}`)
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function createHarness({ sessions, initialStatus }) {
   const listeners = new Set()
@@ -182,7 +183,9 @@ async function mountQuestion(question) {
 }
 
 const optionNodes = (tree, label) => tree.root.findAll((node) => (
-  node.type === 'button' && node.props.className === 'att-opt' && node.findByType('span').props.children === label
+  node.type === 'button'
+  && node.props.className === 'att-opt'
+  && node.findByProps({ className: 'att-opt-label' }).props.children === label
 ))
 
 const selected = (tree, label) => optionNodes(tree, label)[0].props['data-selected']
@@ -279,7 +282,20 @@ test('a question draft moves from the popup into the main-view composer', async 
 
   showMainView()
 
-  assert.equal(tree.root.findAllByType('textarea').length, 0, 'the popup card hides')
+  const leaving = tree.root.findAll((node) => node.props['data-phase'] === 'leaving')
+  assert.equal(leaving.length, 1, 'the popup card starts sliding out instead of vanishing')
+  assert.equal(leaving[0].props['aria-hidden'], 'true', 'the leaving card is hidden from assistive tech')
+  assert.equal(leaving[0].props.inert, '', 'the leaving card also leaves the keyboard tab order')
+  assert.equal(
+    tree.root.findAllByType('textarea').filter((node) => {
+      for (let current = node; current !== null; current = current.parent) {
+        if (current.props !== null && current.props['aria-hidden'] === 'true') return false
+      }
+      return true
+    }).length,
+    0,
+    'the popup card no longer offers its old form while leaving',
+  )
   assert.equal(
     composer.options.select({ sessionId: 's1', pendingInteraction }),
     pendingInteraction,
@@ -297,6 +313,155 @@ test('a question draft moves from the popup into the main-view composer', async 
   assert.equal(textareaOf(composerTree).props.value, 'typed answer')
   assert.equal(selected(composerTree, 'a'), 'true')
 
+  await act(async () => { await sleep(560) })
+  assert.equal(tree.root.findAll((node) => node.props['data-phase'] === 'leaving').length, 0)
+
+  harness.teardown()
+})
+
+test('new cards append below, leaving cards slide out, and old cards spring upward', async () => {
+  const rows = {
+    s1: { id: 's1', title: 'Session one', retainedBy: { mainView: 0 } },
+    s2: { id: 's2', title: 'Session two', retainedBy: { mainView: 0 } },
+  }
+  const harness = createHarness({ sessions: rows, initialStatus: new Map() })
+  const { component, props } = await harness.apply()
+  const s1Key = 's1::approval:1'
+  const s2Key = 's2::approval:2'
+  const tops = new Map([[s1Key, 200]])
+  const animated = []
+
+  const pending = (key) => ({
+    key,
+    kind: 'approval',
+    toolName: 'bash',
+    reason: 'needs escalation',
+    answer: async () => {},
+  })
+  const status = (ids) => new Map(ids.map((id) => [id, {
+    running: false,
+    completionUnread: false,
+    pendingInteraction: pending(id === 's1' ? 'approval:1' : 'approval:2'),
+  }]))
+
+  const createNodeMock = (element) => {
+    if (element.type !== 'div' || element.props.className !== 'att-item') return null
+    const key = element.props['data-card-key']
+    return {
+      getBoundingClientRect: () => ({ top: tops.get(key) ?? 0 }),
+      getAnimations: () => [],
+      animate(frames, options) {
+        const animation = { id: '', frames, options }
+        animated.push({ key, animation })
+        return animation
+      },
+    }
+  }
+  const useSessions = (selector) => selector({ byId: rows })
+  const usePanelInfo = (selector) => selector({ activePanelId: null })
+  const element = () => React.createElement(component, {
+    ...props, t, useSessions, usePanelInfo,
+  })
+  const items = () => (tree === undefined ? [] : tree.root.findAll((node) => (
+    node.type === 'div' && node.props.className === 'att-item'
+  )))
+  let tree
+
+  act(() => harness.publish(status(['s1'])))
+  act(() => {
+    tree = TestRenderer.create(element(), { createNodeMock })
+  })
+  assert.deepEqual(items().map((node) => node.props['data-card-key']), [s1Key])
+  assert.equal(animated.length, 0, 'the initial card has no old position to spring from')
+
+  // The stack is bottom-anchored, so adding a card below moves the first one up.
+  tops.set(s1Key, 40)
+  tops.set(s2Key, 190)
+  act(() => harness.publish(status(['s1', 's2'])))
+
+  assert.deepEqual(
+    items().map((node) => node.props['data-card-key']),
+    [s1Key, s2Key],
+    'the newest card sits below the cards already on screen',
+  )
+  assert.deepEqual(items().map((node) => node.props['data-phase']), ['enter', 'enter'])
+  assert.equal(animated.length, 1, 'only the existing card gets a FLIP spring')
+  assert.equal(animated[0].key, s1Key)
+  assert.equal(animated[0].animation.id, 'att-shift')
+  assert.equal(animated[0].animation.frames[0].transform, 'translate3d(0,160px,0)')
+  assert.equal(animated[0].animation.frames.at(-1).transform, 'translate3d(0,0,0)')
+  assert.equal(animated[0].animation.options.duration, 640)
+
+  act(() => harness.publish(status(['s1'])))
+  assert.deepEqual(
+    items().map((node) => node.props['data-card-key']),
+    [s1Key, s2Key],
+    'the leaving card keeps its slot while it slides out',
+  )
+  assert.equal(items()[1].props['data-phase'], 'leaving')
+  assert.equal(items()[1].props['aria-hidden'], 'true')
+  assert.equal(items()[1].props.inert, '')
+
+  await act(async () => { await sleep(560) })
+  assert.deepEqual(items().map((node) => node.props['data-card-key']), [s1Key])
+
+  act(() => { tree.unmount() })
+  harness.teardown()
+})
+
+test('the upward spring is skipped when reduced motion is requested', async () => {
+  const rows = {
+    s1: { id: 's1', title: 'Session one', retainedBy: { mainView: 0 } },
+    s2: { id: 's2', title: 'Session two', retainedBy: { mainView: 0 } },
+  }
+  const harness = createHarness({ sessions: rows, initialStatus: new Map() })
+  const { component, props } = await harness.apply()
+  const s1Key = 's1::approval:1'
+  const s2Key = 's2::approval:2'
+  const tops = new Map([[s1Key, 200]])
+  let animated = 0
+  const previousMatchMedia = window.matchMedia
+  window.matchMedia = () => ({ matches: true })
+
+  const pending = (key) => ({
+    key,
+    kind: 'approval',
+    toolName: 'bash',
+    reason: 'needs escalation',
+    answer: async () => {},
+  })
+  const status = (ids) => new Map(ids.map((id) => [id, {
+    running: false,
+    completionUnread: false,
+    pendingInteraction: pending(id === 's1' ? 'approval:1' : 'approval:2'),
+  }]))
+  const createNodeMock = (element) => {
+    if (element.type !== 'div' || element.props.className !== 'att-item') return null
+    const key = element.props['data-card-key']
+    return {
+      getBoundingClientRect: () => ({ top: tops.get(key) ?? 0 }),
+      getAnimations: () => [],
+      animate() {
+        animated += 1
+        return { id: '' }
+      },
+    }
+  }
+  const useSessions = (selector) => selector({ byId: rows })
+  const usePanelInfo = (selector) => selector({ activePanelId: null })
+  const element = () => React.createElement(component, { ...props, t, useSessions, usePanelInfo })
+  let tree
+
+  act(() => harness.publish(status(['s1'])))
+  act(() => { tree = TestRenderer.create(element(), { createNodeMock }) })
+  tops.set(s1Key, 40)
+  tops.set(s2Key, 190)
+  act(() => harness.publish(status(['s1', 's2'])))
+  assert.equal(animated, 0)
+
+  if (previousMatchMedia === undefined) delete window.matchMedia
+  else window.matchMedia = previousMatchMedia
+  act(() => { tree.unmount() })
   harness.teardown()
 })
 
