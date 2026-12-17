@@ -7,6 +7,13 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-17
+
+### Added
+
+- **Listed on dsh-plugin.org.** The English and Chinese README headers now carry
+  the marketplace badge linking to the plugin's dsh-plugin.org listing.
+
 ## [0.2.1] - 2026-12-15
 
 ### Fixed
