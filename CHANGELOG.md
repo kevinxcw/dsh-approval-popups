@@ -7,6 +7,8 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-17
+
 ### Changed
 
 - **The cards are easier to scan and now move with a bit of jelly.** Each card
