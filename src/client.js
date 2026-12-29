@@ -669,11 +669,12 @@ window.__ModuleLoader__.load({
 
     /**
      * Client-side attention store. Pending interactions are read from the
-     * shipped `uiSession.sessionStatus` projection; completion is the edge of a
-     * session's live running flag, debounced so a between-turn gap does not
-     * announce a finish. A completion notice is withdrawn as soon as its
-     * Session is opened in the main view, but the finish chime rings either
-     * way: the card is what "already read" suppresses, not the sound.
+     * shipped `uiSession:sessionStatus` service, read as the dotted property
+     * `uiSession.sessionStatus`; completion is the edge of a session's live
+     * running flag, debounced so a between-turn gap does not announce a finish.
+     * A completion notice is withdrawn as soon as its Session is opened in the
+     * main view, but the finish chime rings either way: the card is what
+     * "already read" suppresses, not the sound.
      *
      * @param ctx - Client root context with `sessions` and `uiSession`.
      * @param notify - Called for each newly arrived request or finish.
@@ -693,9 +694,10 @@ window.__ModuleLoader__.load({
       let primed = false
       let armed = false
       let disposed = false
-      // `uiSession.sessionStatus` is a dotted Cordis service: reading it needs
-      // the name in the reading fiber's own `inject`, so the store cannot look
-      // it up on this context. The provider hands the source in instead.
+      // `uiSession:sessionStatus` is a Cordis associated service, read as the
+      // dotted property `uiSession.sessionStatus`: reading it needs the service
+      // key in the reading fiber's own `inject`, so the store cannot look it up
+      // on this context. The provider hands the source in instead.
       let statusSource
       // Session modes whose cards and chimes are allowed, read from the live
       // settings form. Subagents start off because delegation is noisy.
@@ -1769,14 +1771,12 @@ window.__ModuleLoader__.load({
         }, 'dsh-approval-popups: settings page')
       }))
 
-      // `uiSession.sessionStatus` is a sub-service that
-      // `uiSession.sessionStatus` is a dotted Cordis service provided by
-      // `@deepseek-ai/dsh-client-ui-session-status`. Cordis admits a dotted name
-      // only on a fiber that declares it in `inject`; reading it through this
-      // plugin's own context throws `cannot get property ... without inject`.
-      // The scoped context `ctx.inject` hands the callback can read it, so the
-      // provider passes the source in rather than letting the store look it up.
-      guard('session status', () => ctx.inject(['uiSession.sessionStatus'], (scoped) => {
+      // `uiSession:sessionStatus` is the associated Cordis service key for the
+      // sub-service provided by `@deepseek-ai/dsh-client-ui-session-status`;
+      // the property remains dotted. Cordis admits the service only on a fiber
+      // that declares its key in `inject`, so the provider uses the scoped
+      // context `ctx.inject` hands the callback and passes the source in.
+      guard('session status', () => ctx.inject(['uiSession:sessionStatus'], (scoped) => {
         const source = scoped.uiSession.sessionStatus
         store.attachStatus(source)
         const read = () => store.refresh()

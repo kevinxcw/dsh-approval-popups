@@ -5,7 +5,15 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 [Semantic Versioning](https://semver.org/). A Chinese mirror lives at
 [docs/CHANGELOG.zh.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/CHANGELOG.zh.md).
 
-## [Unreleased]
+## [0.2.4] - 2026-12-29
+
+### Changed
+
+- **Compatible with DSH 0.4.0-rc.1.** Updated `engines.dsh` to
+  `^0.4.0-rc.1` and migrated the session-status dependency from the
+  `uiSession.sessionStatus` service key to `uiSession:sessionStatus`. The
+  property is still read as `uiSession.sessionStatus`; card, chime, draft, and
+  settings behavior is unchanged.
 
 ## [0.2.3] - 2026-12-17
 

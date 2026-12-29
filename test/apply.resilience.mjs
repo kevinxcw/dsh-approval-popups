@@ -5,12 +5,15 @@ import test from 'node:test'
  * `apply` must always end with the overlay registered, and the store must only
  * read the status table through the source the provider hands in.
  *
- * `uiSession.sessionStatus` is a dotted Cordis service. Cordis admits such a
- * name only on a fiber that declares it in `inject`, so reading it through the
- * plugin's own context throws `cannot get property ... without inject`. DSH
- * 0.3.0 moved the status table into that shape; 0.1.6 threw inside `apply` (no
- * overlay at all) and 0.1.7 registered the overlay but kept reading through the
- * plugin context (an enabled plugin with a permanently empty store).
+ * `uiSession:sessionStatus` is the Cordis service key for the status table; it
+ * is read as the dotted property `uiSession.sessionStatus`. Cordis admits the
+ * service only on a fiber that declares its key in `inject`, so reading it
+ * through the plugin's own context throws `cannot get property ... without
+ * inject`. DSH 0.3.0 moved the status table into that shape; 0.1.6 threw inside
+ * `apply` (no overlay at all) and 0.1.7 registered the overlay but kept reading
+ * through the plugin context (an enabled plugin with a permanently empty store).
+ * DSH 0.4.0 renamed associated service keys from `.` to `:`, so the provider
+ * must declare `uiSession:sessionStatus`.
  */
 
 let cachedBundle
@@ -106,7 +109,9 @@ function createHarness({ throwOn } = {}) {
         callback({ ...ctx, configForms: { get: () => configForm } })
         return () => {}
       }
-      deferred.push(() => callback({ ...ctx, uiSession: { sessionStatus: source } }))
+      if (deps.includes('uiSession:sessionStatus')) {
+        deferred.push(() => callback({ ...ctx, uiSession: { sessionStatus: source } }))
+      }
       return () => {}
     },
     locale,

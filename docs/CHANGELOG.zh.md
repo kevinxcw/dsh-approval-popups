@@ -5,7 +5,14 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。英文原文见
 [CHANGELOG.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/CHANGELOG.md)。
 
-## [未发布]
+## [0.2.4] - 2026-12-29
+
+### 变更
+
+- **兼容 DSH 0.4.0-rc.1。** 将 `engines.dsh` 更新为 `^0.4.0-rc.1`，并把会话状态
+  的依赖从 `uiSession.sessionStatus` 迁移到 `uiSession:sessionStatus` 服务键；
+  属性仍通过 `uiSession.sessionStatus` 读取。卡片、提示音、草稿与设置的行为保持
+  不变。
 
 ## [0.2.3] - 2026-12-17
 
