@@ -5,6 +5,23 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。英文原文见
 [CHANGELOG.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/CHANGELOG.md)。
 
+## [未发布]
+
+### 变更
+
+- **兼容 DSH 0.4.0-rc.2。** 将 `engines.dsh` 更新为 `^0.4.0-rc.2`，并把 Cordis
+  与 Schemastery 的 peer/dev 依赖对齐到当前 DSH 随附版本（`4.3.0` 与
+  `3.21.0`）。
+
+### 修复
+
+- **待处理卡片随 AgentWorkStudio 工作台焦点隐藏。** 由 `agent-work-studio`
+  主面板托管且被聚焦的会话会隐藏其待处理卡片；焦点移开或切到另一个会话时
+  卡片恢复，原生非会话面板仍显示卡片。过滤只影响渲染，pending 数据保留以便
+  恢复。
+- **提问弹窗支持中文输入法。** 草稿不再先经过动画卡片缓存再传给受控
+  `textarea`，避免输入法组合期间旧帧文本被写回 DOM。
+
 ## [0.2.4] - 2026-12-29
 
 ### 变更

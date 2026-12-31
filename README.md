@@ -4,12 +4,12 @@ Cross-session approval, question and completion popups for the DeepSeek Harness 
 
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/kevinxcw/dsh-approval-popups)
 ![npm](https://img.shields.io/npm/v/dsh-approval-popups)
-![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-5B4BDB)
+![DSH 0.4.0-rc.2](https://img.shields.io/badge/DSH-0.4.0--rc.2-5B4BDB)
 ![License MIT](https://img.shields.io/badge/license-MIT-3DA639)
 
 English | [中文](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/README.zh.md)
 
-> **Status: 0.2.4 preview.** Built against DSH `0.4.0-rc.1`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
+> **Status: 0.2.4 preview.** Built against DSH `0.4.0-rc.2`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
 
 ![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.4/docs/assets/preview-en-light.png)
 
@@ -140,11 +140,11 @@ The mode is read from the Session list row (`origin` / subagent identity). A Ses
 
 | Item | Value |
 |---|---|
-| DSH | `^0.4.0-rc.1` (`engines.dsh`; the range accepts `0.4.x`, and a mismatch is refused instead of loading half-working) |
+| DSH | `^0.4.0-rc.2` (`engines.dsh`; the range accepts `0.4.x`, and a mismatch is refused instead of loading half-working) |
 | Node.js | `>=24.9.0` (inherited from the DSH runtime) |
 | Distribution | npm [`dsh-approval-popups`](https://www.npmjs.com/package/dsh-approval-popups) and the GitHub release tarball |
 | Half | Client behavior plus a Host half that declares the `Config` schema and registers the Settings page when the `settings` service exists |
-| Tested on | macOS 26.6.2 (arm64); the compatibility preflight passes for DSH Desktop + Web UI at `0.4.0-rc.1` |
+| Tested on | macOS 26.6.2 (arm64); the compatibility preflight passes for DSH Desktop + Web UI at `0.4.0-rc.2` |
 | Interface language | English and 中文 |
 
 The Web Client uses `light-dark()` when the browser supports it and a plain layer token otherwise; both paths are covered by the palette test in `test/render.smoke.mjs`.
@@ -180,7 +180,7 @@ Unofficial plugin: not maintained by, or bundled with, DeepSeek Harness.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | Plugin is listed but no cards appear | Every other Session is idle; the Session on screen is intentionally excluded | Trigger an approval or question in another Session and switch back. |
-| `incompatible-version` or the bundle is refused | `engines.dsh` does not match the running DSH | Use a DSH release inside the plugin's `engines.dsh` range (`^0.4.0-rc.1`), or install a plugin release built for your DSH. |
+| `incompatible-version` or the bundle is refused | `engines.dsh` does not match the running DSH | Use a DSH release inside the plugin's `engines.dsh` range (`^0.4.0-rc.2`), or install a plugin release built for your DSH. |
 | Install from a checkout fails with `Cannot find module .../lib/index.js` | `lib/` is not committed; the checkout was never built | Run `pnpm install && pnpm build` in the checkout, then install the directory again. |
 | Submitting from a card shows "This version cannot submit from here" | The DSH upgrade renamed the runtime pending fields | Open the Session and answer in the shipped composer; update the plugin. |
 | No sound after loading the page | Browser autoplay policy has not seen a click or keypress yet | Click anywhere in the page once; the next notice rings. |

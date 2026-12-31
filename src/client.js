@@ -36,6 +36,14 @@ window.__ModuleLoader__.load({
     /** Fixed slot id: a fresh id beside the shipped overlay entries. */
     const STACK_ID = 'dsh-approval-popups.stack'
 
+    /**
+     * Main-panel ids that render a real Session and its native composer while
+     * still occupying the workspace panel slot. AgentWorkStudio is a
+     * full-panel host: selecting it sets `activePanelId` even though the
+     * focused Session's transcript is on screen.
+     */
+    const SESSION_HOST_PANEL_IDS = new Set(['agent-work-studio'])
+
     /** How long a session must stay idle before it counts as finished. */
     const SETTLE_MS = 1600
 
@@ -1592,7 +1600,9 @@ window.__ModuleLoader__.load({
         }
         return undefined
       })
-      const panelActive = usePanelInfo((info) => info.activePanelId !== null)
+      const activePanelId = usePanelInfo((info) => info.activePanelId)
+      const sessionOnScreen = currentId !== undefined
+        && (activePanelId === null || SESSION_HOST_PANEL_IDS.has(activePanelId))
 
       const titleOf = (id) => {
         const row = byId === undefined ? undefined : byId[id]
@@ -1605,22 +1615,23 @@ window.__ModuleLoader__.load({
       // every card already on screen up one slot. The FLIP spring below turns
       // that layout change into motion instead of a jump.
       const visible = snapshot.pending.filter((item) => (
-        panelActive === true || item.sessionId !== currentId
+        !sessionOnScreen || item.sessionId !== currentId
       )).slice().reverse()
 
       const liveCards = visible.map((item) => {
         const draftKey = draftKeyOf(item.sessionId, item.key)
-        const draft = snapshot.drafts.get(draftKey)
         const title = titleOf(item.sessionId)
         return {
           key: draftKey,
           type: 'pending',
           item,
-          draft,
           title,
-          // Kept small and explicit so draft keystrokes update the card without
-          // restarting its enter or spring animation.
-          deps: [item.pending, item.kind, draft, title, t],
+          // Drafts deliberately stay out of the animated card cache. Reading
+          // the live draft from the store snapshot below keeps the controlled
+          // textarea from committing the previous frame's text first, which
+          // would cancel an in-progress IME composition and leave raw Latin
+          // letters behind.
+          deps: [item.pending, item.kind, title, t],
         }
       })
 
@@ -1660,10 +1671,13 @@ window.__ModuleLoader__.load({
           { className: 'att-scroll' },
           entries.map((entry) => {
             const card = entry.card
+            const draft = card.type === 'pending'
+              ? snapshot.drafts.get(draftKeyOf(card.item.sessionId, card.item.key))
+              : undefined
             const content = card.type === 'pending'
               ? h(PendingCard, {
                 item: card.item,
-                draft: card.draft,
+                draft,
                 setDraft: (next) => store.setQuestionDraft(card.item.sessionId, card.item.key, next),
                 t,
                 title: card.title,

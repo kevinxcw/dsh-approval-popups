@@ -5,6 +5,25 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 [Semantic Versioning](https://semver.org/). A Chinese mirror lives at
 [docs/CHANGELOG.zh.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/CHANGELOG.zh.md).
 
+## [Unreleased]
+
+### Changed
+
+- **Compatible with DSH 0.4.0-rc.2.** Updated `engines.dsh` to
+  `^0.4.0-rc.2` and aligned the Cordis and Schemastery peer/dev dependencies
+  with the versions shipped by DSH (`4.3.0` and `3.21.0`).
+
+### Fixed
+
+- **Pending cards follow workspace focus in AgentWorkStudio.** A focused
+  Session hosted by the `agent-work-studio` main panel now hides its pending
+  card, the card returns when focus moves away or to another Session, and
+  native non-conversation panels keep showing the card. Filtering only affects
+  rendering, so pending data remains available for restoration.
+- **Chinese input methods work in the question popup.** Drafts no longer pass
+  through the animated card cache before reaching the controlled textarea, so
+  an old-frame value is not written back during IME composition.
+
 ## [0.2.4] - 2026-12-29
 
 ### Changed

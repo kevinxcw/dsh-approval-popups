@@ -4,12 +4,12 @@
 
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/kevinxcw/dsh-approval-popups)
 ![npm](https://img.shields.io/npm/v/dsh-approval-popups)
-![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-5B4BDB)
+![DSH 0.4.0-rc.2](https://img.shields.io/badge/DSH-0.4.0--rc.2-5B4BDB)
 ![License MIT](https://img.shields.io/badge/license-MIT-3DA639)
 
 [English](https://github.com/kevinxcw/dsh-approval-popups/blob/main/README.md) | 中文
 
-> **状态：0.2.4 预览版。** 针对 DSH `0.4.0-rc.1` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
+> **状态：0.2.4 预览版。** 针对 DSH `0.4.0-rc.2` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
 
 ![审批、提问和结束提示堆叠在 DSH Web UI 的右下角](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.4/docs/assets/preview-zh-light.png)
 
@@ -140,11 +140,11 @@ dsh --profile web --dump-config | grep -n -A3 dsh-approval-popups
 
 | 项 | 值 |
 |---|---|
-| DSH | `^0.4.0-rc.1`（`engines.dsh`；该范围接受 `0.4.x`，版本不匹配会拒绝加载，而不是半可用） |
+| DSH | `^0.4.0-rc.2`（`engines.dsh`；该范围接受 `0.4.x`，版本不匹配会拒绝加载，而不是半可用） |
 | Node.js | `>=24.9.0`（跟随 DSH 运行时） |
 | 分发方式 | npm [`dsh-approval-popups`](https://www.npmjs.com/package/dsh-approval-popups) 与 GitHub release 压缩包 |
 | 组成 | Client 行为，加上声明 `Config` schema 并在 `settings` 服务存在时注册配置页的 Host half |
-| 已验证环境 | macOS 26.6.2（arm64）；在 DSH Desktop 及其 Web UI `0.4.0-rc.1` 上通过兼容性预检 |
+| 已验证环境 | macOS 26.6.2（arm64）；在 DSH Desktop 及其 Web UI `0.4.0-rc.2` 上通过兼容性预检 |
 | 界面语言 | 中文、English |
 
 Web Client 在浏览器支持时使用 `light-dark()`，否则退回到普通层色 token；两条路径都有 `test/render.smoke.mjs` 里的配色测试覆盖。
@@ -180,7 +180,7 @@ Web Client 在浏览器支持时使用 `light-dark()`，否则退回到普通层
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
 | 插件在列表里，但右下角没有卡片 | 其它会话都空闲；当前会话按设计不重复显示 | 在另一个会话里触发审批或提问，再切回来。 |
-| 报 `incompatible-version` 或 bundle 被拒绝 | `engines.dsh` 与当前 DSH 不匹配 | 使用插件 `engines.dsh` 范围内的 DSH（`^0.4.0-rc.1`），或安装与当前 DSH 对应的插件版本。 |
+| 报 `incompatible-version` 或 bundle 被拒绝 | `engines.dsh` 与当前 DSH 不匹配 | 使用插件 `engines.dsh` 范围内的 DSH（`^0.4.0-rc.2`），或安装与当前 DSH 对应的插件版本。 |
 | 从源码安装报 `Cannot find module .../lib/index.js` | `lib/` 不提交，目录还没构建 | 先在目录里执行 `pnpm install && pnpm build`，再重新安装。 |
 | 卡片提交时提示「当前版本不支持在此处提交」 | DSH 升级后改了 pending 的运行时字段 | 打开会话用原生卡片回答；然后升级插件。 |
 | 页面加载后没有声音 | 浏览器还没看到点击/按键，音频被自动播放策略拦住 | 在页面任意位置点一下，之后的通知就会响。 |

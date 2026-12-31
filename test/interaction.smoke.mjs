@@ -42,7 +42,7 @@ async function loadBundle() {
 const t = (key, params) => (params === undefined ? key : `${key}|${JSON.stringify(params)}`)
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-function createHarness({ sessions, initialStatus }) {
+function createHarness({ sessions, initialStatus, react = React }) {
   const listeners = new Set()
   const effects = []
   let status = initialStatus
@@ -114,7 +114,7 @@ function createHarness({ sessions, initialStatus }) {
     apply: async () => {
       const bundle = await loadBundle()
       const module = bundle.factory((name) => {
-        if (name === 'react') return React
+        if (name === 'react') return react
         throw new Error(`unexpected require: ${name}`)
       })
       module.apply(ctx)
@@ -139,13 +139,14 @@ function createHarness({ sessions, initialStatus }) {
 
 const sessions = { s1: { id: 's1', title: 'Session one', retainedBy: { mainView: 0 } } }
 
-async function mountQuestion(question) {
+async function mountQuestion(question, options = {}) {
   const rows = {
     s1: { id: 's1', title: 'Session one', retainedBy: { mainView: 0 } },
   }
   const harness = createHarness({
     sessions: rows,
     initialStatus: new Map([['s1', { running: false, completionUnread: false }]]),
+    react: options.react,
   })
   const { component, props, composer } = await harness.apply()
   const pendingInteraction = {
@@ -253,6 +254,37 @@ test('a free-text question starts with the field active', async () => {
   const { tree, harness } = await mountQuestion({ id: 'q3', question: 'Anything else?' })
 
   assert.equal(textareaOf(tree).props['data-active'], 'true')
+  harness.teardown()
+})
+
+/**
+ * Regression: the animated card cache briefly lags the store snapshot by one
+ * render. Passing its cached draft as the controlled textarea value wrote the
+ * previous frame's text back to the DOM on every keystroke, which cancels an
+ * in-progress Chinese IME composition and leaves raw Latin letters behind.
+ * Suppressing effects keeps that stale-entry render observable; the textarea
+ * must still receive the current store draft, including composed CJK text.
+ */
+test('IME drafts stay on the live store snapshot before card animations catch up', async () => {
+  const reactWithoutEffects = new Proxy(React, {
+    get(target, property, receiver) {
+      if (property === 'useEffect' || property === 'useLayoutEffect') return () => {}
+      return Reflect.get(target, property, receiver)
+    },
+  })
+  const { tree, harness } = await mountQuestion(
+    { id: 'q-ime', question: '请输入中文' },
+    { react: reactWithoutEffects },
+  )
+
+  for (const value of ['n', 'ni', '你']) {
+    act(() => textareaOf(tree).props.onChange({ target: { value } }))
+    assert.equal(
+      textareaOf(tree).props.value,
+      value,
+      'the controlled field must never fall back to the previous frame draft',
+    )
+  }
   harness.teardown()
 })
 

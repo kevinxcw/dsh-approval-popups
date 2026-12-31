@@ -124,9 +124,9 @@ function createHarness({ sessions, initialStatus }) {
   }
 }
 
-function render(component, props, sessions) {
+function render(component, props, sessions, activePanelId = null) {
   const useSessions = (selector) => selector({ byId: sessions })
-  const usePanelInfo = (selector) => selector({ activePanelId: null })
+  const usePanelInfo = (selector) => selector({ activePanelId })
   return renderToStaticMarkup(
     React.createElement(component, { ...props, t, useSessions, usePanelInfo }),
   )
@@ -268,6 +268,108 @@ test('the Session on screen renders no pending card', async () => {
   const html = render(component, props, sessions)
 
   assert.equal(html, '')
+  harness.teardown()
+})
+
+test('a focused Session hosted by the workbench hides its pending card', async () => {
+  const sessions = sessionsOf({ s1: { retainedBy: { mainView: 1 } } })
+  const harness = createHarness({
+    sessions,
+    initialStatus: new Map([['s1', { running: false, completionUnread: false }]]),
+  })
+  const { component, props } = await harness.apply()
+
+  harness.publish(new Map([['s1', {
+    running: false,
+    pendingInteraction: approval,
+    completionUnread: false,
+  }]]))
+  const html = render(component, props, sessions, 'agent-work-studio')
+
+  assert.equal(html, '')
+  harness.teardown()
+})
+
+test('the workbench restores a pending card when focus leaves its Session or moves elsewhere', async () => {
+  const harness = createHarness({
+    sessions: sessionsOf(),
+    initialStatus: new Map([
+      ['s1', { running: false, completionUnread: false }],
+      ['s2', { running: false, completionUnread: false }],
+    ]),
+  })
+  const { component, props } = await harness.apply()
+
+  harness.publish(new Map([
+    ['s1', {
+      running: false,
+      pendingInteraction: { ...approval, key: 'approval:1', reason: 'one needs escalation' },
+      completionUnread: false,
+    }],
+    ['s2', {
+      running: false,
+      pendingInteraction: { ...approval, key: 'approval:2', reason: 'two needs escalation' },
+      completionUnread: false,
+    }],
+  ]))
+
+  const twoSessions = (mainView) => ({
+    s1: { id: 's1', title: 'Session one', retainedBy: { mainView: mainView === 's1' ? 1 : 0 } },
+    s2: { id: 's2', title: 'Session two', retainedBy: { mainView: mainView === 's2' ? 1 : 0 } },
+  })
+  const focusedTwo = twoSessions('s2')
+  const htmlFocusedTwo = render(component, props, focusedTwo, 'agent-work-studio')
+  assert.match(htmlFocusedTwo, /one needs escalation/)
+  assert.doesNotMatch(htmlFocusedTwo, /two needs escalation/)
+
+  const htmlUnfocused = render(component, props, twoSessions(undefined), 'agent-work-studio')
+  assert.match(htmlUnfocused, /one needs escalation/)
+  assert.match(htmlUnfocused, /two needs escalation/)
+  harness.teardown()
+})
+
+test('a native non-conversation panel keeps pending cards for the Session on screen', async () => {
+  const sessions = sessionsOf({ s1: { retainedBy: { mainView: 1 } } })
+  const harness = createHarness({
+    sessions,
+    initialStatus: new Map([['s1', { running: false, completionUnread: false }]]),
+  })
+  const { component, props } = await harness.apply()
+
+  harness.publish(new Map([['s1', {
+    running: false,
+    pendingInteraction: approval,
+    completionUnread: false,
+  }]]))
+  const html = render(component, props, sessions, 'plugins')
+
+  assert.match(html, /needs escalation/)
+  harness.teardown()
+})
+
+test('workbench focus hides and restores a pending card without deleting store data', async () => {
+  const harness = createHarness({
+    sessions: sessionsOf(),
+    initialStatus: new Map([['s1', { running: false, completionUnread: false }]]),
+  })
+  const { component, props } = await harness.apply()
+
+  harness.publish(new Map([['s1', {
+    running: false,
+    pendingInteraction: approval,
+    completionUnread: false,
+  }]]))
+  const focused = sessionsOf({ s1: { retainedBy: { mainView: 1 } } })
+  const unfocused = sessionsOf()
+
+  assert.equal(render(component, props, focused, 'agent-work-studio'), '')
+  assert.equal(props.store.getSnapshot().pending.length, 1)
+
+  assert.match(render(component, props, unfocused, 'agent-work-studio'), /needs escalation/)
+  assert.equal(props.store.getSnapshot().pending.length, 1)
+
+  assert.equal(render(component, props, focused, 'agent-work-studio'), '')
+  assert.equal(props.store.getSnapshot().pending.length, 1)
   harness.teardown()
 })
 
