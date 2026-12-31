@@ -5,7 +5,7 @@ All notable changes to `dsh-approval-popups` are documented here. The format fol
 [Semantic Versioning](https://semver.org/). A Chinese mirror lives at
 [docs/CHANGELOG.zh.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/CHANGELOG.zh.md).
 
-## [Unreleased]
+## [0.2.5] - 2026-12-31
 
 ### Changed
 

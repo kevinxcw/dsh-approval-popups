@@ -9,7 +9,7 @@
 
 [English](https://github.com/kevinxcw/dsh-approval-popups/blob/main/README.md) | 中文
 
-> **状态：0.2.4 预览版。** 针对 DSH `0.4.0-rc.2` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
+> **状态：0.2.5 预览版。** 针对 DSH `0.4.0-rc.2` 构建。插件会读取少数尚未进入公开类型的运行时字段，见[已知限制](#已知限制)。
 
 ![审批、提问和结束提示堆叠在 DSH Web UI 的右下角](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.4/docs/assets/preview-zh-light.png)
 
@@ -60,10 +60,10 @@ dsh-approval-popups
 dsh plugin --profile web add dsh-approval-popups
 ```
 
-加 `@0.2.4` 锁定 registry 版本；不想用 npm 的话，也可以直接粘贴 release 压缩包地址，两者是同一份构建：
+加 `@0.2.5` 锁定 registry 版本；不想用 npm 命令的话，也可以直接粘贴 npm 压缩包地址，两者是同一份构建：
 
 ```text
-https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.2.4/dsh-approval-popups-0.2.4.tgz
+https://registry.npmjs.org/dsh-approval-popups/-/dsh-approval-popups-0.2.5.tgz
 ```
 
 DSH 会从 [npm registry](https://www.npmjs.com/package/dsh-approval-popups) 或压缩包安装；安装后如果插件处于关闭状态，手动启用。两种方式都包含构建好的 Client bundle，DSH 不需要执行构建脚本。

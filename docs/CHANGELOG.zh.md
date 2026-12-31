@@ -5,7 +5,7 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。英文原文见
 [CHANGELOG.md](https://github.com/kevinxcw/dsh-approval-popups/blob/main/CHANGELOG.md)。
 
-## [未发布]
+## [0.2.5] - 2026-12-31
 
 ### 变更
 

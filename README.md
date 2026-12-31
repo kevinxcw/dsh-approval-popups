@@ -9,7 +9,7 @@ Cross-session approval, question and completion popups for the DeepSeek Harness 
 
 English | [中文](https://github.com/kevinxcw/dsh-approval-popups/blob/main/docs/README.zh.md)
 
-> **Status: 0.2.4 preview.** Built against DSH `0.4.0-rc.2`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
+> **Status: 0.2.5 preview.** Built against DSH `0.4.0-rc.2`. It reads a few runtime fields that are not part of the public pending-interaction type; see [Known limitations](#known-limitations).
 
 ![Approval, question and completion cards stacked in the bottom-right corner of the DSH Web UI](https://raw.githubusercontent.com/kevinxcw/dsh-approval-popups/v0.2.4/docs/assets/preview-en-light.png)
 
@@ -60,10 +60,10 @@ The same install works from the CLI on a Web profile:
 dsh plugin --profile web add dsh-approval-popups
 ```
 
-Append `@0.2.4` to pin the registry version, or paste the release tarball URL instead — it is the same build:
+Append `@0.2.5` to pin the registry version, or paste the npm tarball URL instead — it is the same build:
 
 ```text
-https://github.com/kevinxcw/dsh-approval-popups/releases/download/v0.2.4/dsh-approval-popups-0.2.4.tgz
+https://registry.npmjs.org/dsh-approval-popups/-/dsh-approval-popups-0.2.5.tgz
 ```
 
 DSH installs from the [npm registry](https://www.npmjs.com/package/dsh-approval-popups) or from the tarball; then enable the bundle if DSH leaves it switched off. Both routes ship the built Client bundle, so DSH does not run build scripts.
